@@ -187,6 +187,7 @@ export function createPlayer(
     const r = sim.validate({ type: 'operate', uid: m.uid, grade: 'ok' }, sim.me), d = MACHINES[m.def];
     return r.ok || (r.reason === 'blocked' && d.category !== 'fun' && m.status !== 'jammed' && !late && (!d.consumes || m.input.length > 0) && m.output.length < d.bufferOut);
   }
+  const stamping = (): boolean => { if (!ring) return false; const m = sim.state.machines.get(ring.uid); return !m || MACHINES[m.def].category === 'stamp'; };
   function finishRing(grade: StampGrade, uid: number): void {
     if (grade === 'miss') { audio.play('stampMiss'); view.play('stampMiss'); return; } // starts over, costs only the swing
     const m = uid >= 0 ? sim.state.machines.get(uid) : undefined;
@@ -519,13 +520,14 @@ export function createPlayer(
 
       const hl = target?.kind === 'machine' ? target.uid : null;
       if (hl !== highlighted) { highlighted = hl; machines.setHighlight(hl); }
+      if (ring && !stamping() && Math.floor(ring.t * ring.duration / 0.5) !== Math.floor((ring.t * ring.duration - dt) / 0.5)) view.play('press'); // rummage and pump
       if (ring) { ringOut.t = ring.t; ringOut.window = ring.window; ringPublic = ringOut; } else ringPublic = null;
 
       shown.length = 0; for (const it of carry()) if (!throwing.isFlying(it.id)) shown.push(it);
       const c = Math.cos(yaw), s = Math.sin(yaw);
       vi.vx = body.vx * c - body.vz * s; vi.vz = body.vx * s + body.vz * c; vi.vy = body.vy; vi.grounded = body.grounded;
       vi.yawRate = dt > 0 ? (yaw - lastYaw) / dt : 0; vi.pitchRate = dt > 0 ? (pitch - lastPitch) / dt : 0; lastYaw = yaw; lastPitch = pitch;
-      vi.stepPhase = body.phase; vi.stepAmp = body.amp; vi.mode = mode; vi.ring = ringPublic; vi.aim = aim; vi.reducedMotion = settings.reducedMotion;
+      vi.stepPhase = body.phase; vi.stepAmp = body.amp; vi.mode = mode; vi.ring = stamping() ? ringPublic : null; vi.aim = aim; vi.reducedMotion = settings.reducedMotion;
       view.update(dt, vi);
       input.endFrame();
     },

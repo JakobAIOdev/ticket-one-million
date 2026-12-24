@@ -18,11 +18,11 @@ const vel = { vx: 0, vy: 0, vz: 0 };
 export function createThrowing(ctx: { scene: THREE.Scene }, height: (x: number, z: number) => number) {
   const flights: Flight[] = [];
   const dotGeo = new THREE.SphereGeometry(0.045, 10, 8);
-  const dotMat = new THREE.MeshBasicMaterial({ color: PAL.paper, transparent: true, opacity: 0.85, depthWrite: false });
+  const dotMat = new THREE.MeshBasicMaterial({ color: PAL.stampRed, transparent: true, opacity: 0.9, depthWrite: false });
   const dots = new THREE.InstancedMesh(dotGeo, dotMat, DOTS);
   dots.frustumCulled = false; dots.visible = false; dots.renderOrder = 5;
   const ringGeo = new THREE.TorusGeometry(0.32, 0.04, 8, 28).rotateX(Math.PI / 2);
-  const ringMat = new THREE.MeshBasicMaterial({ color: PAL.gold, transparent: true, opacity: 0.9, depthWrite: false });
+  const ringMat = new THREE.MeshBasicMaterial({ color: PAL.stampRed, transparent: true, opacity: 0.9, depthWrite: false });
   const ring = new THREE.Mesh(ringGeo, ringMat);
   ring.visible = false; ring.renderOrder = 5;
   ctx.scene.add(dots, ring);
@@ -78,7 +78,7 @@ export function createThrowing(ctx: { scene: THREE.Scene }, height: (x: number, 
       let n = 0; const step = 0.06;
       stepShot(sim, 0.13 + step * ((time * 1.2) % 1)); // the first dots would fill the view
       while (n < DOTS && sim.y >= height(sim.x, sim.z) + 0.03) {
-        m4.compose(p3.set(sim.x, sim.y, sim.z), q.identity(), s3.setScalar(0.35 + 0.65 * Math.min(1, n / 8))); dots.setMatrixAt(n++, m4); stepShot(sim, step);
+        m4.compose(p3.set(sim.x, sim.y, sim.z), q.identity(), s3.setScalar(0.4 + 1.1 * Math.min(1, n / 9))); dots.setMatrixAt(n++, m4); stepShot(sim, step);
       }
       dots.count = n; dots.visible = n > 0; dots.instanceMatrix.needsUpdate = true;
       ring.visible = n < DOTS; ring.position.set(sim.x, height(sim.x, sim.z) + 0.06, sim.z); ring.scale.setScalar(1 + Math.sin(time * 9) * 0.08);
