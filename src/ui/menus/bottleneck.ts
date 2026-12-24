@@ -16,7 +16,7 @@ export interface Stage {
   byHand: number;
   /** Items waiting in front of those. */
   waiting: number;
-  /** Capacity on a perfect day, and what is left after jams, power and footfall. */
+  /** Capacity on a perfect day, and what is left after jams, power and flow. */
   cap: number; eff: number;
   /** What one pair of hands could add. */
   hand: number;

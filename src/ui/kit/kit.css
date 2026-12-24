@@ -68,3 +68,5 @@
 .ic .w{stroke-width:2.6}.ic .m{stroke-width:2.1}.ic .f{stroke-width:1}.ic .l{stroke:#fffaf0}
 .ic .p{fill:var(--ip,#fffaf0)}.ic .a{fill:#eebb48}.ic .b{fill:#7fa3cc}.ic .r{fill:#d8574a}.ic .g{fill:#a9c08c}.ic .t{fill:#d98a66}.ic .k{fill:currentColor}
 .on-dark{--ip:#fffaf026}
+/* The HUD steps back behind any open menu; it stays mounted so that counters and queues keep their state. */
+.k-hud{position:absolute;inset:0;transition:opacity .14s}.k-hud.away{opacity:0;visibility:hidden}

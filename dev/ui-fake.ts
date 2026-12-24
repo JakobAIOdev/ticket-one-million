@@ -1,7 +1,7 @@
 /** Fake sim and host after types.ts, so every screen can be opened without the other modules. */
 import { MACHINES } from '@/content/machines';
 import { LOCAL_PLAYER, MACHINE_IDS, SIM_DT, type CommandResult, type GameState, type Item, type Machine, type MachineId, type MachineStatus, type NetSession, type PlayerState, type PlayerView, type Presence, type Settings, type Sim, type SimEvents, type Target, type UiHost } from '@/shared/types';
-import { register } from '@/shared/i18n';
+import { register, t } from '@/shared/i18n';
 
 let id = 1;
 export const item = (kind: Item['kind'], value = 1, golden = false): Item => ({ id: id++, kind, value, golden, refinements: golden ? ['sealed'] : value > 1 ? ['laminated'] : [] });
@@ -71,5 +71,6 @@ export function fallbackNames(): void {
   const d: Record<string, string> = {};
   for (const m of MACHINE_IDS) { d[`machine.${m}.name`] = m.replace(/([A-Z])/g, ' $1').replace(/^./, (c) => c.toUpperCase()); d[`machine.${m}.desc`] = 'Does one thing, does it thoroughly, and expects a signature for it.'; }
   d['objective.stampFirst'] = 'Stamp 25 forms'; for (let i = 1; i < 7; i++) d[`chapter.${i}.name`] = ['The End of the Queue', 'The Forecourt', 'The Park', 'The Terraces', 'The Tower', 'Counter 1'][i - 1]!;
+  for (const k in d) if (t(k) !== k) delete d[k];
   register('en', d);
 }

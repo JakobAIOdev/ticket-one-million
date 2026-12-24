@@ -48,7 +48,7 @@ const Card = memo(function BuildCard(p: { d: MachineDef; owned: number; hot: num
     </span>
   </button>;
 });
-/** Goods, speed, power, footfall and mood in one line of small signs. */
+/** Goods, speed, power, flow and mood in one line of small signs. */
 function Facts({ d }: { d: MachineDef }) {
   const io = d.consumes || d.produces;
   return <span class="m-facts">

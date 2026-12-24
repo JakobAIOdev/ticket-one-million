@@ -44,9 +44,14 @@ export function Slider(p: { value: number; min: number; max: number; step: numbe
   return <input class="k-range" type="range" min={p.min} max={p.max} step={p.step} value={p.value} aria-label={p.label}
     style={{ '--p': `${((p.value - p.min) / (p.max - p.min)) * 100}%` } as CSSProperties} onInput={(e) => p.onInput(Number(e.currentTarget.value))} />;
 }
-export function Segmented<T extends string>(p: { value: T; options: readonly { id: T; label: string }[]; onPick: (v: T) => void; label: string }) {
-  return <div class="k-seg" role="radiogroup" aria-label={p.label}>{p.options.map((o) =>
-    <button type="button" role="radio" aria-checked={o.id === p.value} onClick={() => { ui.play('uiClick'); p.onPick(o.id); }}>{o.label}</button>)}</div>;
+export function Segmented<T extends string>(p: { value: T; options: readonly { id: T; label: string }[]; onPick: (v: T) => void; label: string; autofocus?: boolean }) {
+  const step = (e: KeyboardEvent) => {
+    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0; if (!d) return;
+    e.preventDefault(); const i = (p.options.findIndex((o) => o.id === p.value) + d + p.options.length) % p.options.length;
+    ui.play('uiClick'); p.onPick(p.options[i]!.id); ((e.currentTarget as HTMLElement).children[i] as HTMLElement).focus();
+  };
+  return <div class="k-seg" role="radiogroup" aria-label={p.label} onKeyDown={step}>{p.options.map((o) =>
+    <button type="button" role="radio" aria-checked={o.id === p.value} tabIndex={o.id === p.value ? 0 : -1} data-autofocus={(p.autofocus && o.id === p.value) || undefined} onClick={() => { ui.play('uiClick'); p.onPick(o.id); }}>{o.label}</button>)}</div>;
 }
 export function Check(p: { on: boolean; onToggle: (v: boolean) => void; label: string }) {
   return <button type="button" class="k-check" role="switch" aria-checked={p.on} aria-label={p.label} onClick={() => { ui.play('uiClick'); p.onToggle(!p.on); }}>{p.on && <Icon id="tick" />}</button>;

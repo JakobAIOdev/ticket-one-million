@@ -15,7 +15,7 @@ const SCREENS: Partial<Record<ScreenId, () => JSX.Element>> = {
 function App() {
   const id = screen.value; const S = SCREENS[id];
   return <div class={settings.value.reducedMotion ? 'wn still' : 'wn'} key={langRev.value}>
-    {id !== 'title' && id !== 'finale' && id !== 'credits' && <Hud />}
+    {id !== 'title' && id !== 'finale' && id !== 'credits' && <div class={id === 'none' ? 'k-hud' : 'k-hud away'}><Hud /></div>}
     <ChapterCard />
     {S ? <S /> : isBinder(id) ? <Binder id={id} /> : null}
   </div>;
