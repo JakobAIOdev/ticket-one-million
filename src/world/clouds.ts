@@ -39,7 +39,7 @@ export function createClouds(ctx: RenderCtx): Part {
     const g = b.build(), p = g.getAttribute('position'); // flatten the underside
     for (let i = 0; i < p.count; i++) if (p.getY(i) < 0) p.setY(i, p.getY(i) * 0.18);
     geos.push(g);
-    const m = new THREE.InstancedMesh(g, mat, EACH); m.frustumCulled = false; m.renderOrder = 1001;
+    const m = new THREE.InstancedMesh(g, mat, EACH); m.frustumCulled = false; m.renderOrder = -1000; // first of the transparent list, right after the sky
     for (let i = 0; i < EACH; i++) {
       const a = ((i + s / SHAPES) / EACH) * Math.PI * 2 + r() * 0.4, d = 560 + r() * 560, k = 34 + r() * 48;
       m.setMatrixAt(i, xf(Math.cos(a) * d, 150 + r() * 170 + d * 0.10, Math.sin(a) * d - 60, r() * 6.28, 0, 0, k, k * (0.75 + r() * 0.3), k));
