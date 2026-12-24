@@ -13,9 +13,9 @@ const FAR = { low: 0, medium: 2048, high: 4096 } as const;
 export function createLighting(ctx: RenderCtx) {
   const { scene, renderer, camera } = ctx, dir = ctx.sunDir.clone().normalize();
   patchShaders(dir);
-  scene.fog = new THREE.FogExp2(HAZE, 0.0021);
+  scene.fog = new THREE.FogExp2(0xffffff, 0.0021); scene.fog.color.copy(HAZE);
   const hemi = new THREE.HemisphereLight(0xb9cdea, 0xc99a70, 0.8);
-  const sun = new THREE.DirectionalLight(SUN, 3.5), far = new THREE.DirectionalLight(SUN, 3.5);
+  const sun = new THREE.DirectionalLight(SUN, 4), far = new THREE.DirectionalLight(SUN, 4);
   sun.name = 'sunNear'; far.name = 'sunFar';
   const group = new THREE.Group(); group.add(hemi, sun, sun.target, far, far.target); scene.add(group);
 

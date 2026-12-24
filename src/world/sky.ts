@@ -3,14 +3,14 @@ import type { RenderCtx } from '@/shared/render';
 import { WORLD_UNIFORMS, noiseTexture, type Part } from './kit';
 
 /** Haze colour shared by fog and horizon; a touch peachier than PAL.fog so it survives the tone curve. */
-export const HAZE = 0xf6d9b6;
+export const HAZE = new THREE.Color(0xf8d8b0).multiplyScalar(1.38);
 
 /** Gradient dome with a soft sun, haze band and slow stylised clouds (all in one shader, one draw call). */
 export function createSky(ctx: RenderCtx): Part {
   WORLD_UNIFORMS.uNoise.value ??= noiseTexture();
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { ...WORLD_UNIFORMS, uSun: { value: ctx.sunDir.clone().normalize() }, uTop: { value: new THREE.Color(0x86aed2) }, uHor: { value: new THREE.Color(HAZE).lerp(new THREE.Color(0xffffff), 0.12) }, uFog: { value: new THREE.Color(HAZE) } },
+    uniforms: { ...WORLD_UNIFORMS, uSun: { value: ctx.sunDir.clone().normalize() }, uTop: { value: new THREE.Color(0x86aed2) }, uHor: { value: HAZE.clone().lerp(new THREE.Color(1.25, 1.25, 1.25), 0.15) }, uFog: { value: HAZE.clone() } },
     vertexShader: `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }`,
     fragmentShader: `varying vec3 vD; uniform vec3 uSun, uTop, uHor, uFog; uniform float uTime; uniform sampler2D uNoise;
       float puffs(vec2 p){ // rounded cumulus: big shape from low noise, lumpy edge from cells
