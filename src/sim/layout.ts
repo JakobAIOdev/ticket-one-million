@@ -35,6 +35,14 @@ export function tunnelAhead(a: Machine, b: Machine): boolean {
   return d > 0 && d <= TUNNEL_RANGE && dx === s.x * d && dy === s.y * d;
 }
 
+/** May `a` send its goods to `b`? */
+export function linkable(a: Machine, b: Machine): boolean {
+  const role = roleOf(MACHINES[b.def]);
+  if (a.def === 'tunnel') return b.def === 'tunnel' && (tunnelAhead(a, b) || tunnelAhead(b, a));
+  if (a.def === 'tubeMail') return b.def === 'tubeMail';
+  return a.def === 'formCannon' && (!!MACHINES[b.def].consumes || role === 'storage' || role === 'tube' || role === 'cannon');
+}
+
 export class Layout {
   cells = new Map<number, Machine>();
   nodes = new Map<number, Node>();

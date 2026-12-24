@@ -52,7 +52,8 @@ export interface SimState extends GameState {
   tally: Tally;
   /** Item id of the golden 27B, null when none exists. */
   form27: number | null;
-  endingTime: number;
+  /** Ticks spent in the current finale phase. */
+  finaleTicks: number;
   /** Smoothed value of the forms reaching counters. */
   avgValue: number;
 }

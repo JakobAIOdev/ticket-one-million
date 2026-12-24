@@ -12,12 +12,12 @@ import {
   type Machine, type MachineId, type MachineStatus, type PlayerId, type PlayerState, type Refinement, type Sim, type SimEvents, type StampGrade,
 } from '@/shared/types';
 import { freshState, newExtra, newMachine, newPlayer } from './fresh';
-import { key, Layout, opposite, roleOf, tunnelAhead, type Node } from './layout';
+import { key, Layout, linkable, opposite, roleOf, tunnelAhead, type Node } from './layout';
 import { computeMods, playerStats } from './mods';
 import { deserialize, hashState, serialize } from './save';
 import type { Job, PlayerClock, SimState } from './state';
 import {
-  BELT_GAP, BELT_SPEED, CANNON_SALVO, COPY_MIN, EVENT_BASE, EVENT_CHAPTER, EVENT_SECONDS, EVENT_TIME, FEE, FINALE_POS,
+  BELT_GAP, BELT_SPEED, CANNON_SALVO, COPY_MIN, EVENT_BASE, EVENT_CHAPTER, EVENT_SECONDS, EVENT_TIME, FEE, ENDING_TICKS, FINALE_POS, FLOW_DISTANCE, HAND_OVER_TICKS,
   INSPECTOR_PERMITS, INTERN_SPEED, LEVEL_COST, LEVEL_POWER, LEVEL_SPEED, MAX_LEVEL, SHOVE_SECONDS,
 } from './tuning';
 
@@ -134,6 +134,8 @@ export class Engine implements Sim {
     const s = this.state;
     if (c.type === 'join') return this.join(c.name, c.color, pid, dry);
     const p = s.players.get(pid), clock = s.clocks.get(pid); if (!p || !clock) return fail('invalid');
+    // Whoever left cannot pick anything up again (27B would be out of reach). The local seat always works: imported saves may have it offline.
+    if (!p.online && pid !== LOCAL_PLAYER) return fail('invalid');
     switch (c.type) {
       case 'leave': {
         if (dry) return OK;
@@ -296,11 +298,7 @@ export class Engine implements Sim {
   private link(uid: number, to: number, dry: boolean): CommandResult {
     const a = this.node(uid), b = this.node(to); if (!a || !b) return fail('invalid');
     const d = a.m.def; if (d !== 'tunnel' && d !== 'tubeMail' && d !== 'formCannon') return fail('invalid');
-    if (a !== b) {
-      if (d === 'tunnel' && (b.m.def !== 'tunnel' || !(tunnelAhead(a.m, b.m) || tunnelAhead(b.m, a.m)))) return fail('invalid');
-      if (d === 'tubeMail' && b.m.def !== 'tubeMail') return fail('invalid');
-      if (d === 'formCannon' && !(b.def.consumes || b.role === 'storage' || b.role === 'tube' || b.role === 'cannon')) return fail('invalid');
-    }
+    if (a !== b && !linkable(a.m, b.m)) return fail('invalid');
     if (dry) return OK;
     if (d === 'tunnel') { this.unpair(a.m); if (a !== b) { this.unpair(b.m); a.m.link = to; b.m.link = uid; } }
     else a.m.link = a === b ? null : to;
@@ -327,7 +325,8 @@ export class Engine implements Sim {
     }
     if (n.def.consumes && !m.input.length) return fail('empty');
     const space = this.outCap(n) - m.output.length; if (space <= 0) return fail('full');
-    if (dry) return OK;
+    const k = id === 'stampDesk' && grade === 'miss' ? 0 : Math.min(space, m.level + mods.handBatch, n.def.consumes ? m.input.length : space);
+    if (dry) return { ok: true, count: k };
     clock.op = s.tick + Math.max(2, Math.floor((n.def.cycle / mods.stampSpeed) * 0.6 / DT));
     let factor = 1;
     if (id === 'stampDesk') {
@@ -337,9 +336,8 @@ export class Engine implements Sim {
         if (mods.perfectBoost > 0) s.buffs.metronome = 8;
       } else s.tally.combo = 0;
       this.emit('stamped', { uid, grade, player: p.id });
-      if (grade === 'miss') return { ok: true, count: 0 };
+      if (grade === 'miss') return { ok: true, count: k };
     }
-    const k = Math.min(space, m.level + mods.handBatch, n.def.consumes ? m.input.length : space);
     for (let i = 0; i < k; i++) this.make(n, factor);
     this.count(id); n.x.starve = 0; return { ok: true, count: k };
   }
@@ -349,8 +347,8 @@ export class Engine implements Sim {
   private inCap(n: Node): number { return Math.floor(n.def.bufferIn * this.mods.buffer); }
   private outCap(n: Node): number { return Math.floor(n.def.bufferOut * this.mods.buffer) * (n.role === 'storage' ? n.m.level : 1); }
   private accepts(n: Node, it: Item): boolean {
-    // Form 27B is only printed, refined and hand-stamped; nothing may swallow it.
-    if (it.id === this.state.form27 && (n.role === 'counter' || n.role === 'loft' || n.role === 'cannon' || n.m.def === 'copier' || (n.def.category === 'stamp' && n.m.def !== 'stampDesk'))) return false;
+    // Form 27B is printed by any press, then stamped by hand at Counter 1; nothing may swallow it.
+    if (it.id === this.state.form27 && (n.role === 'counter' || n.role === 'loft' || n.role === 'cannon' || n.m.def === 'copier' || n.def.category === 'stamp')) return false;
     switch (n.role) {
       case 'belt': case 'tube': case 'cannon': case 'storage': return true;
       case 'counter': return it.kind === 'stamped' || (it.kind === 'form' && this.mods.acceptUnstamped > 0);
@@ -369,12 +367,12 @@ export class Engine implements Sim {
       b.push({ item: it, t: l ? Math.min(t, l.t - BELT_GAP) : t, from: side }); if (n.m.def !== 'splitter') n.x.rr = side;
     } else if (n.role === 'storage') n.m.output.push(it); else n.m.input.push(it);
   }
-  /** Moves an item along a connection. Belts with several feeders take turns. */
+  /** Moves an item along a connection. Belts with several feeders serve them in rotation, starting after the side that loaded last. */
   private pass(it: Item, out: { node: Node; side: Dir }, t: number): boolean {
     const n = out.node;
     if (n.role === 'belt' && n.feeders > 1) {
       const now = this.state.tick, want = n.x.want; want[out.side] = now;
-      if (n.x.rr === out.side) for (let i = 0; i < 4; i++) if (i !== out.side && want[i]! >= now - 1) return false;
+      for (let i = 1; i < 4; i++) { const side = (n.x.rr + i) % 4; if (side === out.side) break; if (want[side]! >= now - 1) return false; }
     }
     if (n.x.jam > 0 || this.room(n) <= 0 || !this.accepts(n, it)) return false;
     this.insert(n, it, out.side, t); return true;
@@ -394,7 +392,7 @@ export class Engine implements Sim {
           if (mods.goldenChance > 0 && this.rand() < mods.goldenChance + (s.buffs.gold > 0 ? 0.1 : 0)) this.gild(it);
           if (mods.doublePrint > 0 && this.rand() < mods.doublePrint) m.output.push(this.newItem('form', it.value, false));
         }
-      } else if (def.category === 'stamp') { if (is27) this.setFinale('handOver'); else it.value *= factor; }
+      } else if (def.category === 'stamp') it.value *= factor;
       else if (m.def === 'copier') {
         if (it.value >= COPY_MIN) {
           it.value *= mods.copyValue;
@@ -431,8 +429,9 @@ export class Engine implements Sim {
     const demand = this.sums.demand;
     now.power = demand > 0 ? Math.max(Math.min(1, mods.powerFloor), Math.min(1, this.sums.supply / demand)) : 1;
     const moodGoal = this.sums.mood + (s.buffs.child > 0 ? 15 : 0) + (s.buffs.confetti > 0 ? 6 * mods.confettiPower : 0);
-    s.mood += (Math.min(100, Math.max(0, mods.moodFloor, moodGoal)) - s.mood) * (DT / 15);
-    const flow = (mods.flowBase + this.sums.flow) * mods.flowMult * (1 + mods.flowMood * (s.mood / 100)) * (s.buffs.bus > 0 ? 2 : 1);
+    const moodGap = Math.min(100, Math.max(0, mods.moodFloor, moodGoal)) - s.mood;
+    s.mood += Math.abs(moodGap) < 0.01 ? moodGap : moodGap * (DT / 15); // arrives, instead of creeping up to a goal of exactly 60 for ever
+    const flow = (mods.flowBase + this.sums.flow) * FLOW_DISTANCE[s.chapter - 1]! * mods.flowMult * (1 + mods.flowMood * (s.mood / 100)) * (s.buffs.bus > 0 ? 2 : 1);
     s.crowd = Math.min(Math.max(20, flow * 8) * mods.crowdCap, s.crowd + flow * DT);
     now.cheer = 1 + ((s.mood - 50) / 100) * (s.mood > 50 ? mods.moodPower : 1);
     now.hurry = mods.speedAll * (s.buffs.gong > 0 ? 1.5 : 1) * (s.buffs.metronome > 0 ? 1.25 : 1);
@@ -453,10 +452,11 @@ export class Engine implements Sim {
     this.stepEvents();
     if (s.tick % 10 === 0) { this.stepObjective(); this.stepMilestones(); }
     if (s.tick % 20 === 0) this.stepAchievements();
-    if (s.finale === 'ending') { s.endingTime += DT; if (s.endingTime >= 45) this.setFinale('done'); }
+    if (s.finale === 'handOver') { if (++s.finaleTicks >= HAND_OVER_TICKS) this.setFinale('ending'); }
+    else if (s.finale === 'ending' && ++s.finaleTicks >= ENDING_TICKS) this.setFinale('done');
   }
   private aggregate(): void {
-    const a = this.sums, mods = this.mods, s = this.state; a.supply = a.demand = a.flow = 0; a.mood = mods.moodBase - 3 * (s.chapter - 1);
+    const a = this.sums, mods = this.mods, s = this.state; a.supply = a.demand = a.flow = 0; a.mood = mods.moodBase - 6 * (s.chapter - 1);
     for (const n of this.lay.nodes.values()) {
       const d = n.def, id = n.m.def, lv = LEVEL_SPEED[n.m.level - 1]!;
       if (d.power > 0) a.supply += d.power * lv * mods.powerMult * (id === 'windmill' ? mods.windMult : id === 'fileFurnace' ? mods.furnaceMult : 1);
@@ -626,7 +626,7 @@ export class Engine implements Sim {
       if (Math.sqrt(dx * dx + dz * dz) <= goal.radius) {
         const load = j.phase === 1, k = j.n; this.release(j);
         if (load) {
-          let got = 0; while (got < k && goal.m.output.length && this.accepts(dst, goal.m.output[0]!)) { n.carrying.push(goal.m.output.shift()!); got++; }
+          let got = 0; while (got < k && goal.m.output.length && goal.m.output[0]!.id !== this.state.form27 && this.accepts(dst, goal.m.output[0]!)) { n.carrying.push(goal.m.output.shift()!); got++; }
           if (got) { j.phase = 2; j.n = got; dst.inc += got; }
           j.wait = 0.3;
         } else {
@@ -657,7 +657,7 @@ export class Engine implements Sim {
     }
     const cap = Math.floor(this.mods.internCarry); let src: Node | null = null, dst: Node | null = null, best = 1e9;
     for (const q of this.lay.stations) {
-      const have = q.m.output.length - q.claimed; if (have <= 0) continue;
+      const have = q.m.output.length - q.claimed; if (have <= 0 || q.m.output[0]!.id === this.state.form27) continue; // 27B is the players' business
       if (q.linked && q.m.output.length < this.outCap(q) * 0.75) continue; // the belt does it
       const dx = q.cx - n.x, dz = q.cz - n.z, near = Math.sqrt(dx * dx + dz * dz) - 2 * Math.min(have, cap); if (near >= best) continue;
       const d = this.findSink(q.m.output[0]!, q, q.cx, q.cz); if (!d.node) continue;
@@ -724,9 +724,9 @@ export class Engine implements Sim {
     if (s.finale !== 'none') {
       const f = s.finale;
       if (f === 'ending' || f === 'done') { if (s.objective) { s.objective = null; this.emit('objective', { id: null }); } return; }
-      if (f === 'stamp27B') this.setObjective('finaleStamp', 0, 1, this.spot('stampDesk') ?? { ...FINALE_POS });
+      if (f === 'stamp27B') this.setObjective('finaleStamp', 0, 1, { ...FINALE_POS });
       else if (f === 'need27B' && s.form27 !== null) this.setObjective('finalePrint', 0, 1, this.spot('rotaryPress') ?? this.spot('printer') ?? this.spot('handPress'));
-      else this.setObjective(f === 'handOver' ? 'finaleHandOver' : 'finaleTalk', 0, 1, { ...FINALE_POS });
+      else this.setObjective(f === 'handOver' ? 'finaleHandOver' : 'finaleTalk', 0, 1, f === 'handOver' ? null : { ...FINALE_POS });
       return;
     }
     while (s.objectiveIndex < OBJECTIVES.length) {
@@ -737,10 +737,10 @@ export class Engine implements Sim {
   }
 
   // ---------- finale ----------
-  private setFinale(f: FinalePhase): void { const s = this.state; if (s.finale === f) return; s.finale = f; this.emit('finale', { phase: f }); this.stepObjective(); }
+  private setFinale(f: FinalePhase): void { const s = this.state; if (s.finale === f) return; s.finale = f; s.finaleTicks = 0; this.emit('finale', { phase: f }); this.stepObjective(); }
   /**
-   * need27B: collect the blank at Counter 1. stamp27B: stamp the printed form in hand. handOver: give it to the official.
-   * ending: skip ahead to done.
+   * need27B: collect the blank at Counter 1. stamp27B: stamp the printed form there, by hand, which also hands it in.
+   * handOver and ending are the ceremony; they run on the clock and end by themselves.
    */
   private finaleAction(grade: unknown, p: PlayerState, dry: boolean): CommandResult {
     const s = this.state, held = s.form27 === null ? -1 : p.carry.findIndex((i) => i.id === s.form27);
@@ -752,15 +752,11 @@ export class Engine implements Sim {
       }
       case 'stamp27B': {
         if (held < 0) return fail('empty'); if (!grade) return fail('invalid'); if (dry) return OK;
-        if (grade !== 'miss') { p.carry[held]!.kind = 'stamped'; this.setFinale('handOver'); this.emit('carry', { player: p.id, reason: 'take' }); }
-        return OK;
+        if (grade === 'miss') return OK;
+        p.carry.splice(held, 1); s.tally.consumed++; s.form27 = null;
+        this.emit('carry', { player: p.id, reason: 'put' }); this.setFinale('handOver'); return OK;
       }
-      case 'handOver': {
-        if (held < 0) return fail('empty'); if (dry) return OK;
-        p.carry.splice(held, 1); s.tally.consumed++; s.form27 = null; s.endingTime = 0;
-        this.emit('carry', { player: p.id, reason: 'put' }); this.setFinale('ending'); return OK;
-      }
-      case 'ending': { if (s.endingTime < 5) return fail('blocked'); if (!dry) this.setFinale('done'); return OK; }
+      case 'handOver': case 'ending': return fail('blocked');
       default: return fail('locked');
     }
   }
