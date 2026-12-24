@@ -338,24 +338,39 @@ function isMain(): boolean {
   return (report.header?.commandLine ?? []).slice(2).some((arg) => resolve(arg) === self);
 }
 
+/** Something the person at the terminal can fix; shown without a stack trace. */
+class UserError extends Error {}
+
 async function main(): Promise<void> {
-  const port = Number(process.env.PORT || DEFAULT_PORT);
-  if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('PORT must be a number between 0 and 65535');
-  const relay = await startRelay({ port, trustProxy: process.env.TRUST_PROXY === '1' });
-  console.log(`Co-op relay is running. Enter one of these addresses in the game:`);
-  console.log(`  ws://localhost:${relay.port}  (this computer)`);
-  for (const list of Object.values(networkInterfaces())) {
-    for (const a of list ?? []) if (a.family === 'IPv4' && !a.internal) console.log(`  ws://${a.address}:${relay.port}  (local network)`);
-  }
-  const stop = (): void => { void relay.close().then(() => process.exit(0)); };
-  process.once('SIGINT', stop);
-  process.once('SIGTERM', stop);
+  const text = process.env.PORT || String(DEFAULT_PORT);
+  const port = Number(text);
+  if (!/^\d+$/.test(text) || port > 65535) throw new UserError(`PORT must be a number between 0 and 65535, not "${text}".`);
+  const relay = await startRelay({ port, trustProxy: process.env.TRUST_PROXY === '1' }).catch((e: { code?: string }) => {
+    if (e.code === 'EADDRINUSE') throw new UserError(`Port ${port} is already in use. Perhaps the relay is already running in another window; then there is nothing to do.\nOtherwise choose another port: PORT=${port === 8795 ? 8796 : 8795} npm run relay`);
+    if (e.code === 'EACCES') throw new UserError(`This computer does not allow port ${port}. Choose one above 1024, for example: PORT=8795 npm run relay`);
+    throw e;
+  });
+  const lan = Object.values(networkInterfaces()).flatMap((list) => list ?? []).filter((a) => a.family === 'IPv4' && !a.internal);
+  console.log('The co-op relay is running. Leave this window open while you play, Ctrl+C ends it.\n');
+  console.log('Relay address to enter in the game (Co-op):');
+  console.log(`  ws://localhost:${relay.port}   on this computer`);
+  for (const a of lan) console.log(`  ws://${a.address}:${relay.port}   on other computers in the same network`);
+  if (!lan.length) console.log('  This computer is not in a network, so nobody else can connect at the moment.');
+  console.log('\nThe others also need the game itself. In a second window: npm run dev -- --host');
+  let stopping = false;
+  const stop = (): void => {
+    if (stopping) process.exit(0); // second Ctrl+C
+    stopping = true;
+    console.log('\nRelay stopped. All rooms are closed.');
+    void relay.close().then(() => process.exit(0));
+  };
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
 }
 
 if (isMain()) {
   main().catch((e: unknown) => {
-    const code = (e as { code?: string }).code;
-    console.error(code === 'EADDRINUSE' ? 'The port is already in use. Choose another one, for example: PORT=8795 npm run relay' : e);
+    console.error(e instanceof UserError ? e.message : e);
     process.exit(1);
   });
 }
