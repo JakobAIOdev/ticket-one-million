@@ -16,7 +16,7 @@ export const en: Dict = {
   'ui.hud.do.need27B': 'Report to the official', 'ui.hud.do.finalePrint': 'Print Form 27B', 'ui.hud.do.stamp27B': 'Hold to stamp', 'ui.hud.do.handOver': 'Hand in Form 27B',
   'ui.hud.nothing': 'Nothing to do', 'ui.hud.noGoods': 'Nothing to pass on',
   'ui.hud.link.tunnel': 'No other end yet. Place a second tunnel in line.', 'ui.hud.link.tubeMail': 'Not linked. Pick a second tube station.', 'ui.hud.link.formCannon': 'Not linked. Pick a machine to aim at.',
-  'ui.hud.queue': 'People waiting', 'ui.hud.queueNote': 'They want stamped forms.', 'ui.hud.emptyHands': 'Your hands are empty.', 'ui.hud.colleague': 'Colleague', 'ui.hud.official': 'The official',
+  'ui.hud.queue': 'People waiting', 'ui.hud.queueNote': 'They want stamped forms.', 'ui.hud.emptyHands': 'Your hands are empty.', 'ui.hud.fullHands': 'Your hands are full. Put something in or drop it.', 'ui.hud.colleague': 'Colleague', 'ui.hud.official': 'The official',
   // stamp ring
   'ui.hud.ringHelp': 'Let go in the green', 'ui.hud.grade.perfect': 'Perfect', 'ui.hud.grade.ok': 'Accepted', 'ui.hud.grade.miss': 'Smudged',
   // hands

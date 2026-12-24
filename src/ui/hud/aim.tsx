@@ -2,7 +2,7 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { fmt, t } from '@/shared/i18n';
-import type { GameState, ItemKind, MachineId, MachineStatus, StampGrade } from '@/shared/types';
+import type { Command, FailReason, GameState, ItemKind, MachineId, MachineStatus, StampGrade } from '@/shared/types';
 import { MACHINES } from '@/content/machines';
 import { Card, cx, ItemGlyph, Price, Stamp, Tape } from '../kit/kit';
 import { Icon } from '../icons';
@@ -71,7 +71,7 @@ type S = Readonly<GameState>;
 interface MachineHint {
   kind: 'machine'; key: string; def: MachineId; level: number; leveled: boolean; status: MachineStatus; quiet: boolean;
   inKind: ItemKind | null; inN: number; outKind: ItemKind | null; outN: number;
-  act: Action; actKind: ItemKind | null; takeToo: boolean; up: number; rich: boolean; link: 'no' | 'open' | 'made';
+  act: Action; actKind: ItemKind | null; takeToo: boolean; full: boolean; up: number; rich: boolean; link: 'no' | 'open' | 'made';
 }
 /** Same order as the player module; only used until it reports its own `action`. */
 function guess(uid: number, def: MachineId, status: MachineStatus, carrying: boolean): Action {
@@ -81,6 +81,7 @@ function guess(uid: number, def: MachineId, status: MachineStatus, carrying: boo
   if (MACHINES[def].manual && can({ type: 'operate', uid, grade: 'ok' })) return 'operate';
   return def === 'slide' || def === 'peopleCannon' ? 'ride' : null;
 }
+const refused = (c: Command): FailReason | null => { const r = ui.sim.validate(c, ui.sim.me); return r.ok ? null : r.reason; };
 /** The missing partner is the whole story then, no second warning needed. */
 const alone = (m: { status: MachineStatus; link: number | null; def: MachineId }): boolean => LINKS.has(m.def) && m.link === null;
 function machineHint(s: S, uid: number): MachineHint | null {
@@ -96,6 +97,7 @@ function machineHint(s: S, uid: number): MachineHint | null {
     inKind: d.consumes ?? m.input[0]?.kind ?? null, inN: m.input.length, outKind: out, outN: m.output.length,
     act, actKind: act === 'put' ? d.consumes ?? carry[carry.length - 1]?.kind ?? null : act === 'take' ? out : null,
     takeToo: act === 'put' && can({ type: 'take', uid, max: 1 }),
+    full: !act && !line && m.output.length > 0 && refused({ type: 'take', uid, max: 1 }) === 'full',
     up: cost, rich: !!up?.ok, link: !LINKS.has(m.def) ? 'no' : m.link === null ? 'open' : 'made',
   };
 }
@@ -142,7 +144,9 @@ function MachineSlip({ h }: { h: MachineHint }) {
       {stock && <span class="stock num">{h.inKind && h.inN > 0 && <><ItemGlyph kind={h.inKind} />{h.inN}</>}{h.outN > 0 && <><Icon id="arrow" class="to" />{h.outKind && <ItemGlyph kind={h.outKind} />}{h.outN}</>}</span>}
     </div>}
     {h.link === 'open' && <p class="note"><Icon id="warn" />{t(`ui.hud.link.${h.def}`)}</p>}
+    {h.full && <p class="note"><Icon id="hand" />{t('ui.hud.fullHands')}</p>}
     <div class="acts">
+      {h.full && <Do k={KEYS.drop}>{t('ui.hud.do.drop')}</Do>}
       {h.act && <Do k={KEYS.use}>{useLabel(h)}</Do>}
       {h.takeToo && <Do k={[KEYS.force, KEYS.use]}>{t('ui.hud.do.takeInstead')}</Do>}
       {h.link !== 'no' && h.def !== 'tunnel' && <Do k={KEYS.link} minor={h.link === 'made'}>{t(h.link === 'open' ? 'ui.hud.do.link' : 'ui.hud.do.relink')}</Do>}

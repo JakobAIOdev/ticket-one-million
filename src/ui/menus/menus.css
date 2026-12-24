@@ -27,7 +27,7 @@
 .m-cat .lk{width:1.15rem;height:1.15rem}
 .m-cat .dot{width:.7rem;height:.7rem;border-radius:50%;background:var(--red);border:.12rem solid #fffaf0}
 .m-bgrid{padding:1rem 1rem 1.5rem 1.1rem}
-.m-bgrid .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.85rem}
+.m-bgrid .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(12.4rem,1fr));gap:.85rem}
 .m-bgrid h3{font:700 1.1rem/1.2 var(--type);margin:0 0 .5rem}
 .m-bgrid section+section,.m-bgrid .g+section{margin-top:1.3rem}
 .m-bbody.alone{grid-template-columns:13.2rem 1fr}
