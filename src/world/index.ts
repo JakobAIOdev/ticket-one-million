@@ -4,12 +4,15 @@ import type { RenderCtx } from '@/shared/render';
 import { WORLD_UNIFORMS, noiseTexture, type Part } from './kit';
 import { createLighting, type Lighting } from './lighting';
 import { createSky } from './sky';
+import { createGround } from './ground';
 import { createClouds } from './clouds';
 export { createComposer, configureRenderer, type Composer } from './post';
 
 export interface WorldDeps { ctx: RenderCtx; sim: Sim; lighting: Lighting }
 type Factory = (d: WorldDeps) => Part;
-const PARTS: [string, Factory][] = [];
+const PARTS: [string, Factory][] = [
+  ['ground', createGround],
+];
 
 /** `opts.parts` limits what is built (dev pages only). */
 export function createWorld(ctx: RenderCtx, sim: Sim, opts: { parts?: string[] } = {}): WorldView {
