@@ -1,10 +1,12 @@
-![Ticket 1,000,000: an incremental factory game about the longest queue in the world](docs/media/social-preview.jpg)
+[![Ticket 1,000,000: an incremental factory game about the longest queue in the world](docs/media/social-preview.jpg)](https://ticket.jakobaio.dev)
 
 # Ticket 1,000,000
 
 **A first-person incremental factory game about the longest queue in the world.** You draw number 1,000,000 at the Office of Everything. There are 999,999 people ahead of you, so you decide to serve them yourself.
 
-Solo or online co-op for up to 8 players. Runs in the browser, no account, no install for your friends.
+## [▶ Play now in your browser](https://ticket.jakobaio.dev)
+
+Free, no account, no install. Solo or online co-op for up to 8 players. Needs a desktop computer with mouse and keyboard; tested in Chrome.
 
 ![Gameplay: the queue in front of the Office, then a late-game form factory](docs/media/demo.webp)
 
@@ -25,7 +27,7 @@ Pull paper from a bin, print a form, stamp it, hand it in. One person fewer. The
 | ![Stamped forms on conveyor belts](docs/media/belts.webp) | ![First-person view of the first press and stamp desk](docs/media/first-person.webp) |
 | ![Build menu made of index cards](docs/media/build-menu.webp) | ![Research tree in a filing cabinet](docs/media/research.webp) |
 
-## Play it
+## Run it yourself
 
 You need [Node.js](https://nodejs.org) 22 or newer and a desktop browser with hardware acceleration. Tested in Chrome.
 
@@ -42,13 +44,17 @@ If this made you smile, a star helps other people find the game. Bugs and ideas 
 
 ## Play together
 
+On [ticket.jakobaio.dev](https://ticket.jakobaio.dev): one person chooses Co-op and hosts, the others open the same page, choose Co-op and join with the room code.
+
+In your own network, without the public server:
+
 1. One person runs `npm run relay` and, in a second terminal, `npm run dev -- --host`.
 2. Everyone in the same network, including the host, opens the *network* address of the game.
 3. One person chooses Co-op and hosts, the others join with the room code.
 
 The relay only forwards messages and stores nothing. The host's game is the one that is saved. Your firewall must allow Node.js. Give the code only to people you trust: everyone in the room can build and demolish.
 
-To play over the internet, host the game yourself: see [deploy/](deploy/README.md).
+To put the game on your own server, see [deploy/](deploy/README.md).
 
 ## Controls
 
