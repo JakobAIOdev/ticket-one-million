@@ -15,6 +15,7 @@
  * All coordinates are MODEL space, also inside parts; a part only adds a pivot for its animation.
  */
 import * as THREE from 'three';
+import { STEP } from '@/shared/grid';
 import { PAL } from '@/shared/render';
 import type { MachineDef, MachineStatus } from '@/shared/types';
 import { HAND_REST, createHandGeometry, createPersonGeometry, randomLook, type PersonLod, type PersonLook } from '@/crowd/person';
@@ -415,6 +416,10 @@ export class Kit {
 
   finish(animate: AnimateFn | null): ModelData {
     if (this.autoPorts) { for (const p of this.def.inputs) this.port(p.dx, p.dy, p.side, true); for (const p of this.def.outputs) this.port(p.dx, p.dy, p.side, false); }
+    if (this.autoPorts) for (const kind of ['in', 'out'] as const) if (!this.slots.some((s) => s.kind === kind)) for (const p of kind === 'in' ? this.def.inputs : this.def.outputs) {
+      const f = STEP[p.side]!; // no tray in the model: goods wait in the port's mouth
+      this.slot(kind, -this.def.w + p.dx * 2 + 1 + f.x * 0.64, BELT_TOP + 0.012, -this.def.h + p.dy * 2 + 1 + f.y * 0.64, 3, { yaw: -(kind === 'in' ? (p.side + 2) % 4 : p.side) * Math.PI / 2 });
+    }
     const n = this.count(), P = this.pos, N = this.nor; let height = 0;
     // Ambient occlusion from the primitives' boxes, sampled along the normal.
     const steps = [0.07, 0.2, 0.42], weight = [0.34, 0.3, 0.22];
