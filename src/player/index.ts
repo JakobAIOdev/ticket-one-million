@@ -28,6 +28,7 @@ import {
   type Drag, type Repeat, type Ring,
 } from './logic';
 import { createThrowing, type HitTest } from './throwing';
+import { createBeacon } from './beacon';
 import { createViewModel } from './kit/viewModel';
 import type { ViewModelInput } from './kit/types';
 
@@ -84,7 +85,7 @@ export function createPlayer(
   camera.add(view.group);
   if (!camera.parent) scene.add(camera);
   camera.rotation.order = 'YXZ';
-  const throwing = createThrowing(ctx, heightAt);
+  const throwing = createThrowing(ctx, heightAt), beacon = createBeacon(scene);
 
   // ---------- Interaction state ----------
   let ring: (Ring & { uid: number }) | null = null;
@@ -527,6 +528,8 @@ export function createPlayer(
         if (mode === 'walk') { interact(dt); throwInput(dt); }
         else { action = null; if (mode === 'build') buildMode(); else if (mode === 'demolish') demolishMode(); else linkMode(); }
       } else { action = null; ring = null; }
+      const mark = sim.state.objective?.marker ?? null, on = mark ? under(mark.x, mark.z) : undefined;
+      beacon.update(dt, input.enabled && mode === 'walk' ? mark : null, mark ? heightAt(mark.x, mark.z) + (on ? heightOf(on.def) + 1.5 : 2.6) : 0, body, yaw, settings.reducedMotion);
       if (!input.held.has('Mouse0')) lastSwept.x = NaN;
       throwing.update(dt, hand, hitTest, () => view.play('grab'));
 
@@ -544,7 +547,7 @@ export function createPlayer(
       input.endFrame();
     },
     dispose() {
-      offs.forEach((f) => f()); input.dispose(); throwing.dispose(); machines.setGhost(null); machines.setHighlight(null);
+      offs.forEach((f) => f()); input.dispose(); throwing.dispose(); beacon.dispose(); machines.setGhost(null); machines.setHighlight(null);
       camera.remove(view.group); view.dispose();
     },
   };

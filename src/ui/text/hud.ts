@@ -11,6 +11,7 @@ export const en: Dict = {
   'ui.hud.do.take': 'Take', 'ui.hud.do.takeInstead': 'Take instead', 'ui.hud.do.put': 'Put in', 'ui.hud.do.fix': 'Clear the jam', 'ui.hud.do.levelUp': 'Level {n}',
   'ui.hud.do.paper': 'Hold to rummage', 'ui.hud.do.print': 'Hold to pull the lever', 'ui.hud.do.stamp': 'Hold to stamp', 'ui.hud.do.confettiCannon': 'Fire', 'ui.hud.do.gong': 'Strike', 'ui.hud.do.operate': 'Hold to operate',
   'ui.hud.do.slide': 'Slide down', 'ui.hud.do.peopleCannon': 'Climb in', 'ui.hud.do.move': 'Move', 'ui.hud.do.link': 'Link', 'ui.hud.do.relink': 'Link elsewhere',
+  'ui.hud.do.walk': 'Walk', 'ui.hud.do.look': 'Look', 'ui.hud.do.use': 'Use', 'ui.hud.do.upgrade': 'Upgrade',
   'ui.hud.do.throw': 'Throw a form', 'ui.hud.do.shove': 'Shove politely', 'ui.hud.do.give': 'Hand over', 'ui.hud.do.drop': 'Drop',
   'ui.hud.do.need27B': 'Report to the official', 'ui.hud.do.finalePrint': 'Print Form 27B', 'ui.hud.do.stamp27B': 'Hold to stamp', 'ui.hud.do.handOver': 'Hand in Form 27B',
   'ui.hud.nothing': 'Nothing to do', 'ui.hud.noGoods': 'Nothing to pass on',

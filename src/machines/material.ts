@@ -127,7 +127,7 @@ export function overlayMaterial(kind: 'outline' | 'ghost'): THREE.ShaderMaterial
     vertexShader: `#include <common>\n${VERT_PARS}\nuniform float uWidth; varying vec3 vN; varying vec3 vW; varying vec3 vL;
       void main(){ mat4 pm = partMatrix(); vec3 transformed = position; vec3 n = normalize(mat3(pm) * normal); vCol = aCol; vUvw = uv; vSurf = vec4(aDat.z); vFx = aFx;
       ${VERT_POS} vec4 w = modelMatrix * instanceMatrix * vec4(transformed, 1.0); vN = normalize(mat3(modelMatrix * instanceMatrix) * n); vL = transformed;
-      ${ghost ? '' : 'w.xyz += vN * uWidth * clamp(distance(w.xyz, cameraPosition) * 0.16, 0.5, 2.4);'}
+      ${ghost ? '' : 'w.xyz += vN * uWidth * clamp(distance(w.xyz, cameraPosition) * 0.16, 0.14, 2.4);'}
       vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `uniform vec3 uColor; uniform float uTime; varying vec3 vN; varying vec3 vW; varying vec3 vL; varying vec4 vCol;
       void main(){ ${ghost

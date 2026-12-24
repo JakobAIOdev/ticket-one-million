@@ -35,8 +35,9 @@ export function Toasts() {
   return <div class="h-toasts" role="status">{toasts.value.map((o) => <div key={o.id} class={cx('h-toast', o.kind, o.left <= LEAVE && 'out')}>
     <Icon id={o.icon} /><div><span class="k">{t(`ui.hud.toast.${o.kind}`)}</span><strong>{o.title}</strong>{o.text && <p>{o.text}</p>}</div>{o.key && <Key>{o.key}</Key>}</div>)}</div>;
 }
-/** For the app: call after saving. */
-export function notifySaved(): void { pushToast({ kind: 'save', icon: 'disk', title: t('ui.hud.toast.saveText') }); }
+let toldSaved = false;
+/** For the app: call after saving. Mentioned once per session; the autosave would otherwise nag all the time. */
+export function notifySaved(): void { if (toldSaved || screen.value === 'title') return; toldSaved = true; pushToast({ kind: 'save', icon: 'disk', title: t('ui.hud.toast.saveText') }); }
 
 // ---------- Served ----------
 interface Row { id: number; people: number; money: number; golden: boolean; left: number }
@@ -61,7 +62,7 @@ export function Served() {
     if (changed) rows.value = list;
   });
   return <div class="h-served" aria-hidden="true">{rows.value.map((r) => <div key={r.id} class={cx('num', r.golden && 'golden')}>
-    <Icon id={r.golden ? 'star' : 'people'} /><span>{r.people < 1.5 ? t('ui.hud.plusPerson') : t('ui.hud.plusPeople', { n: fmt(r.people) })}</span><span class="m"><Icon id="coin" />+{fmt(Math.max(1, r.money))}</span></div>)}</div>;
+    <Icon id={r.golden ? 'star' : 'people'} /><span>{Math.round(r.people) < 2 ? t('ui.hud.plusPerson') : t('ui.hud.plusPeople', { n: fmt(Math.round(r.people)) })}</span><span class="m"><Icon id="coin" />+{fmt(Math.max(1, r.money))}</span></div>)}</div>;
 }
 
 // ---------- Menu keys ----------

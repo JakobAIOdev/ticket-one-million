@@ -50,6 +50,7 @@
 .h-task .body{position:relative;display:flex;align-items:center;gap:.75rem;padding:.5rem .7rem .65rem .85rem}
 .h-task .txt{flex:1;min-width:0;display:grid;gap:.45rem}
 .h-task p{text-wrap:pretty;font-size:.92rem;line-height:1.32;color:var(--ink-2)}
+.h-task .ways{display:flex;flex-wrap:wrap;gap:.35rem .8rem}
 .h-task .prog{display:flex;align-items:center;gap:.6rem;font:700 .9rem/1 var(--round);white-space:nowrap}
 .h-task .prog .k-bar{flex:1}
 .h-task .body .mark{position:absolute;right:.8rem;top:50%;translate:0 -50%}.h-task .head .mark{margin:-.2rem 0 -.2rem auto}

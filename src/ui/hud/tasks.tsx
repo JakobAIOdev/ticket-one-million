@@ -5,7 +5,19 @@ import type { EventId } from '@/shared/types';
 import { Bar, Card, cx, Stamp } from '../kit/kit';
 import { Icon } from '../icons';
 import { ui, useEvent, useSel } from '../store';
-import { Compass, tx } from './parts';
+import { KEYS } from './keys';
+import { Compass, Do, tx } from './parts';
+
+/** Keys that lead to the goal, shown on the card until it is done. */
+type Way = readonly [keys: string | readonly string[], text: string];
+const BY_BUILDING: readonly Way[] = [[KEYS.build, 'ui.hud.key.build']], BY_RESEARCH: readonly Way[] = [[KEYS.research, 'ui.hud.key.research']];
+const WAYS: Record<string, readonly Way[]> = {
+  pullPaper: [[['W', 'A', 'S', 'D'], 'ui.hud.do.walk'], ['mouse', 'ui.hud.do.look'], [KEYS.use, 'ui.hud.do.use']],
+  throwForms: [[KEYS.primary, 'ui.hud.do.throw']], levelMachine: [[KEYS.levelUp, 'ui.hud.do.upgrade']],
+  firstUpgrade: BY_RESEARCH, autoBin: BY_RESEARCH, callPeople: [...BY_BUILDING, ...BY_RESEARCH], tubeOrCannon: [...BY_BUILDING, [KEYS.link, 'ui.hud.do.link']],
+};
+for (const id of ['hamster', 'paperTree', 'printer', 'stampBot', 'firstBelt', 'realCounter', 'secondLine', 'internOffice', 'paperMill', 'windmill', 'goodMood', 'stampHammer', 'laminate', 'doubleCounter',
+  'peopleFlow', 'rotaryPress', 'furnace', 'driveIn', 'bindForms', 'peopleCannon', 'pulpPlant', 'stampCarousel', 'goldSeal', 'megaCounter']) WAYS[id] = BY_BUILDING;
 
 const DONE_MS = 1700, RESULT_MS = 3600;
 
@@ -23,6 +35,7 @@ export function ObjectiveCard() {
     <div class="head"><h3>{tx([`objective.${v.id}.name`, `objective.${v.id}`], { target: v.target.toLocaleString('en-US') }) || v.id}</h3></div>
     <div class="body">
       <div class="txt">{hint && <p>{hint}</p>}
+        {!done && WAYS[v.id] && <div class="ways">{WAYS[v.id]!.map(([k, text]) => <Do k={k}>{t(text)}</Do>)}</div>}
         {v.target > 1 && <div class="prog"><Bar value={v.cur / v.target} /><span class="num">{t('ui.hud.of', { a: fmt(v.cur), b: fmt(v.target) })}</span></div>}</div>
       {v.spot && <Compass at={() => ui.sim.state.objective?.marker} />}
       {done && <Stamp class="mark" tone="green" slam size={1.5} tilt={-9}>{t('ui.hud.done')}</Stamp>}
