@@ -73,9 +73,9 @@ const objectiveRows: Record<string, [string, string]> = {
   chapter5: ['Serve {target} people to clear the forecourt', 'Raise your biggest machines to level 5 and strike the gong now and then.'],
   // chapter 6
   chapter6: ['Serve everyone who is left', 'The way to Counter 1 is almost clear. Keep everything running.'],
-  finaleTalk: ['Go to Counter 1', 'It is your turn. The official is expecting ticket 1,000,000.'],
+  finaleTalk: ['Go to Counter 1', 'It is your turn, ticket 1,000,000. Stand in the light and look up: the clerk is waiting above you.'],
   finalePrint: ['Make a golden Form 27B', 'Your own factory can print it. Follow the marker.'],
-  finaleStamp: ['Stamp Form 27B by hand', 'Carry it back to Counter 1. Just one more stamp, so take the time you need.'],
+  finaleStamp: ['Stamp Form 27B by hand', 'Carry it back into the light at Counter 1 and look up. Just one more stamp, so take the time you need.'],
   finaleHandOver: ['Your form is being processed', 'For once, there is nothing for you to do.'],
 };
 export const objectives: Dict = {
