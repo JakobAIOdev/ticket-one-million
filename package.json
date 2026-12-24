@@ -1,7 +1,12 @@
 {
-  "name": "wartenummer",
+  "name": "ticket-one-million",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.9.0",
+  "description": "First-person incremental factory game about the longest queue in the world",
+  "repository": "github:JakobAIOdev/ticket-one-million",
+  "engines": {
+    "node": ">=22"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
