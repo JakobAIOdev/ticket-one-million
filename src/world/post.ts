@@ -45,14 +45,14 @@ const UP = `varying vec2 vUv; uniform sampler2D tIn, tAdd; uniform vec2 uPx;
 const AO = `varying vec2 vUv; uniform sampler2D tDepth; uniform mat4 uProj, uInv; uniform vec2 uRes;
   vec3 vp(vec2 uv){ float z = texture2D(tDepth, uv).r; vec4 p = uInv * vec4(vec3(uv, z) * 2.0 - 1.0, 1.0); return p.xyz / p.w; }
   void main(){
-    vec3 p = vp(vUv); if (-p.z > 220.0) { gl_FragColor = vec4(1.0); return; }
+    vec3 p = vp(vUv); if (-p.z > 130.0) { gl_FragColor = vec4(1.0); return; }
     vec2 e = 1.0 / uRes; vec3 r = vp(vUv + vec2(e.x, 0.0)) - p, l = p - vp(vUv - vec2(e.x, 0.0)), u = vp(vUv + vec2(0.0, e.y)) - p, d = p - vp(vUv - vec2(0.0, e.y));
     vec3 n = normalize(cross(abs(r.z) < abs(l.z) ? r : l, abs(u.z) < abs(d.z) ? u : d));
     float R = clamp(-p.z * 0.06, 0.45, 5.0), a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832, o = 0.0;
     float sr = min(R * uProj[1][1] * 0.5 / -p.z, 0.16);
     for (int i = 0; i < 12; i++) { float t = (float(i) + 0.5) / 12.0, an = a + float(i) * 2.39996; vec2 off = vec2(cos(an) * uRes.y / uRes.x, sin(an)) * sr * sqrt(t);
       vec3 v = vp(vUv + off) - p; float dd = length(v); o += max(0.0, dot(v, n) / max(dd, 1e-3) - 0.12) * (1.0 - smoothstep(R * 0.5, R * 1.6, dd)); }
-    gl_FragColor = vec4(vec3(clamp(1.0 - o / 12.0 * 2.1, 0.0, 1.0)), 1.0);
+    gl_FragColor = vec4(vec3(clamp(1.0 - o / 12.0 * 2.1 * (1.0 - smoothstep(45.0, 125.0, -p.z)), 0.0, 1.0)), 1.0);
   }`;
 const BLUR = `varying vec2 vUv; uniform sampler2D tAO, tDepth; uniform vec2 uDir; uniform float uNear, uFar;
   float z(vec2 uv){ float d = texture2D(tDepth, uv).r; return uNear * uFar / (uFar - d * (uFar - uNear)); }
