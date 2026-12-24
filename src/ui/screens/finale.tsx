@@ -7,6 +7,7 @@ import { cinema, go, screen, settings, ui, useEvent, useFrame, useSel } from '..
 import { Booth } from './clerk';
 import { SCRIPT, duration, type Act, type Step } from './logic';
 import { StageClock } from '@/audio/stage';
+import { SHIFT_MONEY, SHIFT_SPEED, SHIFT_START_MONEY } from '@/sim';
 import { useEscape } from './parts';
 
 /** Which part of the finale the screen plays; set before go('finale'). */
@@ -144,7 +145,7 @@ function ShiftForm({ next, rank, onNo }: { next: number; rank: string; onNo: () 
   return <Scrim label={t('ui.scr.shift.title', { n: next + 1 })} onClose={onNo}><Card class="k-dialog s-shift" clip={2} title={t('ui.scr.shift.title', { n: next + 1 })}>
     <p>{t('ui.scr.shift.text')}</p>
     <div class="cols">
-      <section><h3><Icon id="tick" />{t('ui.scr.shift.keeps')}</h3><ul><li>{t('ui.scr.shift.keep1')}</li><li>{t('ui.scr.shift.keep2', { rank })}</li><li>{t('ui.scr.shift.keep3', { speed: 20 * next })}</li><li>{t('ui.scr.shift.keep4', { money: 25 * next })}</li><li>{t('ui.scr.shift.keep5', { n: 100 * next })}</li></ul></section>
+      <section><h3><Icon id="tick" />{t('ui.scr.shift.keeps')}</h3><ul><li>{t('ui.scr.shift.keep1')}</li><li>{t('ui.scr.shift.keep2', { rank })}</li><li>{t('ui.scr.shift.keep3', { speed: Math.round(SHIFT_SPEED * 100 * next) })}</li><li>{t('ui.scr.shift.keep4', { money: Math.round(SHIFT_MONEY * 100 * next) })}</li><li>{t('ui.scr.shift.keep5', { n: SHIFT_START_MONEY * next })}</li></ul></section>
       <section><h3><Icon id="recycle" />{t('ui.scr.shift.resets')}</h3><ul>{[1, 2, 3, 4].map((i) => <li key={i}>{t(`ui.scr.shift.reset${i}`)}</li>)}</ul></section>
     </div>
     <div class="acts end"><Btn autofocus onClick={onNo}>{t('ui.scr.shift.no')}</Btn><Btn tone="brass" silent onClick={start}>{t('ui.scr.shift.yes')}</Btn></div>
