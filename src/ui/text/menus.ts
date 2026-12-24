@@ -5,7 +5,7 @@ const under = (p: string, rows: Record<string, string>): Dict => Object.fromEntr
 export const en: Dict = {
   ...under('', { wallet: 'Money in the shared cash box', permitsLeft: 'Permits to spend', new: 'New', chapter: 'From chapter {n}', done: 'Done', approved: 'Approved' }),
   ...under('build.', {
-    title: 'Build', sub: 'Pick a card, then place it outside.', all: 'Everything', search: 'Search the card index', clear: 'Clear search', newMark: 'Something new in here',
+    title: 'Build', task: 'Your task', sub: 'Pick a card, then place it outside.', all: 'Everything', search: 'Search the card index', clear: 'Clear search', newMark: 'Something new in here',
     owned: '{n} in use', none: 'None in use', hand: 'By hand', rate: '{n}/s', size: '{w} x {h}',
     later: 'And {n} more, filed under "later".', laterOne: 'And one more, filed under "later".', lockedHit: '{n} more match, but are not approved yet.', lockedHitOne: 'One more matches, but is not approved yet.',
     emptyCat: 'Nothing here yet', emptyCatText: 'This divider is ahead of its time. The first card arrives in chapter {n}.',

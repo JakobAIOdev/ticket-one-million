@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import { aimGround, continueDir, dragTo, facing, originFor, startDrag, startRing, stepRepeat, stepRing, stepShot, throwVelocity } from '@/player/logic';
+import { aimGround, continueDir, dragTo, facing, originFor, sinkDir, startDrag, startRing, stepRepeat, stepRing, stepShot, throwVelocity } from '@/player/logic';
 import { MACHINES } from '@/content/machines';
-import { STEP } from '@/shared/grid';
+import { STEP, footprint } from '@/shared/grid';
 import type { Dir, Machine } from '@/shared/types';
 
 const ringRun = (release: number | null, click: number | null) => {
@@ -32,6 +32,16 @@ describe('dragging lines', () => {
   test('continues a belt that flows into the cell', () => {
     const at = (x: number, y: number) => (x === -1 && y === 0 ? ({ def: 'belt', dir: 1 } as Machine) : undefined);
     expect(continueDir(at, { x: 0, y: 0 })).toBe(1); expect(continueDir(at, { x: 5, y: 5 })).toBeNull();
+  });
+  test('a belt between two machines runs from the exit to the entrance', () => {
+    const tree = { def: 'paperTree', x: 0, y: 0, dir: 1 } as Machine, printer = { def: 'printer', x: 3, y: 0, dir: 1 } as Machine, bot = { def: 'stampBot', x: 2, y: 1, dir: 2 } as Machine;
+    const world = (...ms: Machine[]) => (x: number, y: number) => ms.find((m) => { const f = footprint(MACHINES[m.def], m.dir); return x >= m.x && x < m.x + f.w && y >= m.y && y < m.y + f.h; });
+    expect(continueDir(world(tree), { x: 2, y: 0 })).toBe(1); // out of the tree
+    expect(continueDir(world(printer), { x: 2, y: 0 })).toBe(1); // into the printer
+    expect(continueDir(world(tree, printer), { x: 2, y: 0 })).toBe(1);
+    expect(continueDir(world(tree, bot), { x: 2, y: 0 })).toBe(2); // round the corner
+    expect(continueDir(world(printer, tree, bot), { x: 2, y: 0 })).toBe(1); // straight ahead wins
+    expect(sinkDir(world(bot), { x: 2, y: 0 }, 1)).toBe(2); expect(sinkDir(world(bot), { x: 2, y: 0 }, 0)).toBeNull();
   });
 });
 test('facing follows the view', () => {

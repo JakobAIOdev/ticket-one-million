@@ -5,6 +5,7 @@ import type { EventId } from '@/shared/types';
 import { Bar, Card, cx, Stamp } from '../kit/kit';
 import { Icon } from '../icons';
 import { ui, useEvent, useSel } from '../store';
+import { WANTED } from '../menus/catalog';
 import { KEYS } from './keys';
 import { Compass, Do, tx } from './parts';
 
@@ -16,8 +17,7 @@ const WAYS: Record<string, readonly Way[]> = {
   throwForms: [[KEYS.primary, 'ui.hud.do.throw']], levelMachine: [[KEYS.levelUp, 'ui.hud.do.upgrade']],
   firstUpgrade: BY_RESEARCH, autoBin: BY_RESEARCH, callPeople: [...BY_BUILDING, ...BY_RESEARCH], tubeOrCannon: [...BY_BUILDING, [KEYS.link, 'ui.hud.do.link']],
 };
-for (const id of ['hamster', 'paperTree', 'printer', 'stampBot', 'firstBelt', 'realCounter', 'secondLine', 'internOffice', 'paperMill', 'windmill', 'goodMood', 'stampHammer', 'laminate', 'doubleCounter',
-  'peopleFlow', 'rotaryPress', 'furnace', 'driveIn', 'bindForms', 'peopleCannon', 'pulpPlant', 'stampCarousel', 'goldSeal', 'megaCounter']) WAYS[id] = BY_BUILDING;
+for (const id in WANTED) WAYS[id] ??= BY_BUILDING;
 
 const DONE_MS = 1700, RESULT_MS = 3600;
 

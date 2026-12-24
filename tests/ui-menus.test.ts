@@ -1,10 +1,10 @@
 import { beforeAll, describe, expect, test } from 'vitest';
-import { MACHINES, PERMIT_BY_ID, PERMITS, UPGRADES } from '@/content';
+import { MACHINES, OBJECTIVES, PERMIT_BY_ID, PERMITS, UPGRADES } from '@/content';
 import { STAT_BASE, type Mods } from '@/content/effects';
 import { register, t } from '@/shared/i18n';
 import { MACHINE_IDS, type GameState, type Item, type Machine, type MachineId, type MachineStatus, type UpgradeBranch } from '@/shared/types';
 import { analyse, type Report } from '@/ui/menus/bottleneck';
-import { catalog, CATEGORIES, search } from '@/ui/menus/catalog';
+import { catalog, CATEGORIES, search, WANTED } from '@/ui/menus/catalog';
 import { amountOf, effectLine, levelSteps } from '@/ui/menus/effects';
 import { firstSentence, num, span } from '@/ui/menus/parts';
 import { nextMilestone, sortPermits } from '@/ui/menus/permits';
@@ -120,4 +120,11 @@ test('words and numbers', () => {
   expect(firstSentence('Makes paper. Needs power.')).toBe('Makes paper.'); expect(firstSentence('Gives +1.5 flow. More.')).toBe('Gives +1.5 flow.');
   expect(num(0.42)).toBe('0.42'); expect(num(12.34)).toBe('12.3'); expect(num(18_700)).toBe('18.7K');
   expect(span(30)).toBe('30 s'); expect(span(600)).toBe('10 min'); expect(span(7260)).toBe('2 h 1 min'); expect(span(Infinity)).toContain('building');
+});
+
+test('the task mark points at machines that exist by the chapter of their objective', () => {
+  for (const [id, machines] of Object.entries(WANTED)) {
+    const o = OBJECTIVES.find((x) => x.id === id); expect(o, id).toBeDefined();
+    expect(machines.some((m) => MACHINES[m].chapter <= o!.chapter), id).toBe(true);
+  }
 });

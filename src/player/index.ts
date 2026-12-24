@@ -25,7 +25,7 @@ import { playerHex } from './color';
 import { createBody, launch, speedForRange, stepBody, type MoveEnv, type MoveInput, type MoveResult } from './movement';
 import { heightOf, isFlat, isStuck, machineDrift, machineGround, nearestFree, resolveMachines } from './solids';
 import {
-  LINKABLE, aimGround, continueDir, dragTo, facing, isLine, originFor, startDrag, startRing, stepRepeat, stepRing,
+  LINKABLE, aimGround, continueDir, dragTo, facing, isLine, originFor, sinkDir, startDrag, startRing, stepRepeat, stepRing,
   type Drag, type Repeat, type Ring,
 } from './logic';
 import { createThrowing, type HitTest } from './throwing';
@@ -329,7 +329,7 @@ export function createPlayer(
       if (input.pressed.has('Mouse0')) drag = startDrag(c, dir);
       if (drag) {
         for (const p of dragTo(drag, c)) place(p.x, p.y, p.dir);
-        gx = drag.x; gy = drag.y; gd = drag.dir;
+        gx = drag.x; gy = drag.y; gd = drag.turned && def !== 'rope' ? sinkDir(at, drag, drag.dir) ?? drag.dir : drag.dir; // the last belt bends into the machine
         if (!input.held.has('Mouse0')) { if (!place(gx, gy, gd)) deny(); drag = null; turned = false; }
       }
     } else if (input.pressed.has('Mouse0')) {

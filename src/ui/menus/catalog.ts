@@ -23,3 +23,11 @@ export function search(q: string, textOf: (d: MachineDef) => readonly [string, s
   }
   return hits.sort((a, b) => a.score - b.score || a.d.chapter - b.d.chapter).map((h) => h.d);
 }
+
+/** What the current objective asks for, so that the card index can point at it. */
+export const WANTED: Record<string, readonly MachineId[]> = {
+  hamster: ['hamsterWheel'], paperTree: ['paperTree'], printer: ['printer'], stampBot: ['stampBot'], firstBelt: ['belt'], realCounter: ['counter'], callPeople: ['rope'], secondLine: ['printer'],
+  internOffice: ['internOffice'], paperMill: ['paperMill'], windmill: ['windmill'], goodMood: ['plant', 'coffeeMachine', 'officeCat'], stampHammer: ['stampHammer'], laminate: ['laminator'], doubleCounter: ['doubleCounter'],
+  peopleFlow: ['slide', 'trampoline'], rotaryPress: ['rotaryPress'], tubeOrCannon: ['formCannon', 'tubeMail'], furnace: ['fileFurnace'], driveIn: ['driveIn'], bindForms: ['binder'],
+  peopleCannon: ['peopleCannon'], pulpPlant: ['pulpPlant'], stampCarousel: ['stampCarousel'], goldSeal: ['goldSealer'], megaCounter: ['megaCounter'],
+};

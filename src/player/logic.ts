@@ -1,7 +1,8 @@
 /** Pure interaction logic: stamp ring, hold-to-repeat, belt dragging, throw arcs. Tested in tests/player-logic.test.ts. */
-import type { Cell, Dir, Machine, MachineDef, MachineId, StampGrade } from '@/shared/types';
+import { MACHINES } from '@/content/machines';
+import type { Cell, Dir, Machine, MachineDef, MachineId, Port, StampGrade } from '@/shared/types';
 import { CELL } from '@/shared/types';
-import { STEP, footprint } from '@/shared/grid';
+import { STEP, footprint, portAt } from '@/shared/grid';
 
 // ---------- Stamp ring ----------
 /**
@@ -62,13 +63,31 @@ export function dragTo(d: Drag, to: Cell): Placement[] {
   }
   return out;
 }
-/** Direction for a new belt so that it continues whatever flows into this cell; null when nothing does. */
-export function continueDir(at: (x: number, y: number) => Machine | undefined, c: Cell): Dir | null {
+type At = (x: number, y: number) => Machine | undefined;
+const isBelt = (m: Machine): boolean => m.def === 'belt' || m.def === 'fastBelt';
+const touches = (m: Machine, ports: readonly Port[], c: Cell, side: number): boolean => ports.some((p) => { const w = portAt(MACHINES[m.def], m.x, m.y, m.dir, p); return w.side === side && w.next.x === c.x && w.next.y === c.y; });
+/** Side of this cell on which a machine (no belt) takes goods in; `from` is the direction goods arrive in. */
+export function sinkDir(at: At, c: Cell, from: Dir | null = null): Dir | null {
+  let found: Dir | null = null;
   for (let s = 0; s < 4; s++) {
+    if (from !== null && s === (from + 2) % 4) continue; // never straight back
     const m = at(c.x + STEP[s]!.x, c.y + STEP[s]!.y);
-    if (m && (m.def === 'belt' || m.def === 'fastBelt') && m.dir === (s + 2) % 4) return m.dir;
+    if (!m || isBelt(m) || !touches(m, MACHINES[m.def].inputs, c, (s + 2) % 4)) continue;
+    if (s === from) return from;
+    found ??= s as Dir;
   }
-  return null;
+  return found;
+}
+/** Direction for a new belt so that it carries on what flows into this cell, into a machine if one is waiting there; null when nothing is near. */
+export function continueDir(at: At, c: Cell): Dir | null {
+  let from: Dir | null = null;
+  for (let s = 0; s < 4; s++) {
+    const m = at(c.x + STEP[s]!.x, c.y + STEP[s]!.y), flow = ((s + 2) % 4) as Dir;
+    if (!m) continue;
+    if (isBelt(m)) { if (m.dir === flow) { from = flow; break; } }
+    else if (touches(m, MACHINES[m.def].outputs, c, flow)) from ??= flow;
+  }
+  return sinkDir(at, c, from) ?? from;
 }
 /** Quarter turn (0..3) the player faces, in Dir terms. */
 export function facing(yaw: number): Dir { return ((((-Math.round(yaw / (Math.PI / 2))) % 4) + 4) % 4) as Dir; }

@@ -5,7 +5,7 @@ import type { Dir, MachineDef, MachineId } from '@/shared/types';
 import { Icon } from '../icons';
 import { cx, ItemGlyph, Key, Price, Tape } from '../kit/kit';
 import { go, ui, useSel } from '../store';
-import { catalog, CATEGORIES, search, type Divider } from './catalog';
+import { catalog, CATEGORIES, search, WANTED, type Divider } from './catalog';
 import { signed } from './effects';
 import { firstSentence, Head, num, span, text, Thumb } from './parts';
 
@@ -21,6 +21,7 @@ function markSeen(ids: readonly string[]): void {
   const n = seen.size; ids.forEach((i) => seen.add(i)); if (seen.size === n) return;
   try { localStorage.setItem(SEEN, JSON.stringify([...seen])); } catch { /* private mode: the mark simply comes back */ }
 }
+const NONE: readonly MachineId[] = [];
 const isNew = (d: MachineDef) => d.chapter > 1 && !seen.has(d.id);
 
 function pick(d: MachineDef): void {
@@ -28,7 +29,7 @@ function pick(d: MachineDef): void {
   markSeen([d.id]); go('none'); ui.host.startBuild(d.id);
 }
 
-const Card = memo(function BuildCard(p: { d: MachineDef; owned: number; hot: number; fresh: boolean; on: boolean; onCur: (id: MachineId) => void }) {
+const Card = memo(function BuildCard(p: { d: MachineDef; owned: number; hot: number; fresh: boolean; task: boolean; on: boolean; onCur: (id: MachineId) => void }) {
   const { d } = p;
   const cost = useSel(() => ui.sim.costOf(d.id), [d.id]), rich = useSel((s) => s.money >= ui.sim.costOf(d.id), [d.id]);
   const [no, setNo] = useState(0);
@@ -38,7 +39,7 @@ const Card = memo(function BuildCard(p: { d: MachineDef; owned: number; hot: num
       <Thumb id={d.id} />
       <span class="nm">{name(d.id)}</span>
       {p.hot > 0 && <Key>{p.hot}</Key>}
-      {p.fresh && <Tape class="fresh" color="var(--terra-d)">{t('ui.menu.new')}</Tape>}
+      {p.task ? <Tape class="fresh" color="var(--red)">{t('ui.menu.build.task')}</Tape> : p.fresh && <Tape class="fresh" color="var(--terra-d)">{t('ui.menu.new')}</Tape>}
     </span>
     <span class="fx">{firstSentence(hint(d.id))}</span>
     <Facts d={d} />
@@ -66,6 +67,7 @@ export function BuildPage() {
   const chapter = useSel((s) => s.chapter);
   const counts = useSel((s) => { const o: Partial<Record<MachineId, number>> = {}; for (const m of s.machines.values()) o[m.def] = (o[m.def] ?? 0) + 1; return o; });
   const [divider, setDivider] = useState<Divider>(lastDivider), [q, setQ] = useState(''), [cur, setCur] = useState<MachineId | null>(null);
+  const task = useSel((s) => s.objective?.id ?? ''), wanted = WANTED[task] ?? NONE;
   const [, bump] = useState(0);
   const root = useRef<HTMLDivElement>(null), grid = useRef<HTMLDivElement>(null), field = useRef<HTMLInputElement>(null);
   const unlocked = (id: MachineId) => ui.sim.isUnlocked(id);
@@ -74,7 +76,7 @@ export function BuildPage() {
   const hits = useMemo(() => q.trim() ? search(q, (d) => [name(d.id), `${t(`machine.${d.id}.desc`)} ${text(`machine.${d.id}.hint`)} ${t(`ui.cat.${d.category}`)}`]) : null, [q]);
   const list = hits ? hits.filter((d) => unlocked(d.id)) : cat.open;
   const hidden = hits ? hits.length - list.length : 0;
-  const active = list.find((d) => d.id === cur) ?? list[0] ?? null;
+  const active = list.find((d) => d.id === cur) ?? list.find((d) => wanted.includes(d.id)) ?? list[0] ?? null;
 
   const choose = (d: Divider) => {
     if (d === divider && !hits) return;
@@ -115,7 +117,7 @@ export function BuildPage() {
   });
 
   const onCur = useMemo(() => (id: MachineId) => { setCur(id); if (lastDivider === 'all') markSeen([id]); }, []);
-  const cards = (ds: MachineDef[], from: number) => ds.map((d, i) => <Card key={d.id} d={d} owned={counts[d.id] ?? 0} hot={from + i < 9 ? from + i + 1 : 0} fresh={isNew(d)} on={active?.id === d.id} onCur={onCur} />);
+  const cards = (ds: MachineDef[], from: number) => ds.map((d, i) => <Card key={d.id} d={d} owned={counts[d.id] ?? 0} hot={from + i < 9 ? from + i + 1 : 0} fresh={isNew(d)} task={wanted.includes(d.id)} on={active?.id === d.id} onCur={onCur} />);
   // A handful of cards needs no headings.
   const grouped = !hits && divider === 'all' && list.length > 9;
   let n = 0;
