@@ -12,6 +12,7 @@ const IDS = [
   // particles
   'pPuff', 'pSpark', 'pBit', 'pNote', 'pHeart', 'pCoin', 'pLeaf', 'pStar',
   'pDrop', 'pRing', 'pFeather', 'smile', 'next', 'closed', 'intern', 'exit', 'pZ',
+  'zero', 'four', 'five', 'six', 'seven', 'eight', 'nine',
 ] as const;
 export type DecalId = (typeof IDS)[number];
 /** uv rect: [u0, v0, u1, v1] */
@@ -45,6 +46,7 @@ const DRAW: Record<DecalId, (g: G) => void> = {
   open: (g) => { g.fillStyle = LEAF; circle(g, 50, 50, 42); g.fill(); g.strokeStyle = CREAM; g.lineWidth = 12; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(28, 52); g.lineTo(44, 68); g.lineTo(74, 34); g.stroke(); },
   dial: (g) => { g.lineWidth = 5; g.strokeStyle = INK; g.beginPath(); g.arc(50, 60, 40, Math.PI, 0); g.stroke(); for (let i = 0; i <= 6; i++) { const a = Math.PI + (i / 6) * Math.PI; g.strokeStyle = i > 4 ? RED : INK; line(g, 50 + Math.cos(a) * 30, 60 + Math.sin(a) * 30, 50 + Math.cos(a) * 40, 60 + Math.sin(a) * 40); } },
   grille: (g) => { g.fillStyle = INK; for (let y = 0; y < 6; y++) { rr(g, 8, 8 + y * 15, 84, 8, 4); g.fill(); } },
+  zero: (g) => text(g, '0', 84, INK), four: (g) => text(g, '4', 84, INK), five: (g) => text(g, '5', 84, INK), six: (g) => text(g, '6', 84, INK), seven: (g) => text(g, '7', 84, INK), eight: (g) => text(g, '8', 84, INK), nine: (g) => text(g, '9', 84, INK),
   one: (g) => text(g, '1', 84, INK), two: (g) => text(g, '2', 84, INK), three: (g) => text(g, '3', 84, INK), plus: (g) => text(g, '+', 90, INK),
   gear: (g) => { g.fillStyle = INK; g.save(); g.translate(50, 50); for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.fillRect(-9, -44, 18, 20); } circle(g, 0, 0, 30); g.fill(); g.globalCompositeOperation = 'destination-out'; circle(g, 0, 0, 12); g.fill(); g.restore(); },
   leaf: (g) => leaf(g, LEAF),

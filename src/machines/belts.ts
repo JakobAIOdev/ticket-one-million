@@ -43,6 +43,7 @@ const corner = (side: -1 | 1): ModelFn => (k) => {
   const sweep = (r0: number, r1: number, y0: number, y1: number, c: number | 'trim') => k.lathe(cx, 0, cz, [[r0, y0], [r1, y0], [r1, y1], [r0, y1], [r0, y0]], c, { start: a0, arc: Math.PI / 2, seg: 8 });
   sweep(0.34, 1.66, y - 0.17, y - 0.02, PAL.metal);
   for (const r of [1 - RAIL, 1 + RAIL]) { sweep(r - 0.08, r + 0.08, y - 0.2, RAIL_TOP, PAL.wood); sweep(r - 0.035, r + 0.035, RAIL_TOP, RAIL_TOP + 0.018, 'trim'); }
+  for (const r of [1 - RAIL, 1 + RAIL]) for (const e of [0, N]) { const p = at(r, e); k.box(p[0] + (Math.abs(p[0] - cx) < 0.01 ? -side * 0.012 : 0), y - 0.2, p[2] + (Math.abs(p[2] - cz) < 0.01 ? 0.012 : 0), Math.abs(p[0] - cx) < 0.01 ? 0.02 : 0.16, 0.3, Math.abs(p[2] - cz) < 0.01 ? 0.02 : 0.16, PAL.wood, { r: 0 }); } // end caps
   k.box(-side * 0.35, 0, 0.35, 0.16, 0.3, 0.16, PAL.woodDark, { r: 0 }); k.box(side * 0.62, 0, -0.62, 0.14, 0.3, 0.14, PAL.woodDark, { r: 0 });
 };
 export const beltCornerW = corner(-1), beltCornerE = corner(1);

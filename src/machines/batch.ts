@@ -22,7 +22,7 @@ export class Batch {
     const m = new THREE.InstancedMesh(g, machineMaterial(), cap);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.customDepthMaterial = machineDepthMaterial();
     m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false;
-    const n = this.model.farCount, small = () => g.setDrawRange(0, n), full = () => g.setDrawRange(0, this.far ? n : Infinity); full(); m.onBeforeShadow = small; m.onAfterShadow = full; // shadows never need the details
+    const { near, far } = this.model, mine = this.far ? far : near, small = () => g.setDrawRange(far[0], far[1]), full = () => g.setDrawRange(mine[0], mine[1]); full(); m.onBeforeShadow = small; m.onAfterShadow = full; // shadows never need the details
     if (old) { m.instanceMatrix.array.set(old.instanceMatrix.array); inst.array.set(this.inst.array); fx.array.set(this.fx.array); this.root.remove(old); old.dispose(); }
     this.mesh = m; this.inst = inst; this.fx = fx; this.cap = cap; m.count = this.count; m.visible = this.count > 0; this.root.add(m);
   }

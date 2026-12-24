@@ -5,20 +5,6 @@ import * as THREE from 'three';
 import { bump, slam, smooth, type Anim, type AnimateFn, type Kit, type ModelFn, type Part, type PersonOpt, type PersonParts } from '../kit';
 import { lowPort, rubberStamp } from './stamp';
 
-/**
- * Counters are designed with their window towards +Z and then turned half a circle: customers come from the north, goods
- * enter through the south ports behind the clerk. Bakes the turn into everything drawn so far; `south` then adds what
- * belongs to the service side in ordinary model space. Particles in the animation must use model space (x and z negated).
- */
-function faceNorth(k: Kit, fn: AnimateFn, south: () => void): AnimateFn {
-  const raw = k as unknown as { pos: number[]; nor: number[]; occ: { inv: THREE.Matrix4 }[] }, turn = new THREE.Matrix4().makeRotationY(Math.PI);
-  for (const l of [raw.pos, raw.nor]) for (let i = 0; i < l.length; i += 3) { l[i] = -l[i]!; l[i + 2] = -l[i + 2]!; }
-  for (const o of raw.occ) o.inv.multiply(turn);
-  for (const p of k.parts as { px: number; pz: number }[]) { p.px = -p.px; p.pz = -p.pz; }
-  for (const q of k.slots) { q.x = -q.x; q.z = -q.z; q.dx = -q.dx; q.dz = -q.dz; q.yaw += Math.PI; }
-  const parts = k.parts.slice(1); south();
-  return (a) => { fn(a); for (let i = 0; i < parts.length; i++) { const p = parts[i]!; p.x = -p.x; p.z = -p.z; p.rx = -p.rx; p.rz = -p.rz; } };
-}
 interface Clerk extends PersonParts { stamp: Part }
 /** Clerk looking south with a hand stamp in the right hand (their right = -X). */
 function clerk(k: Kit, x: number, y: number, z: number, o: PersonOpt = {}): Clerk {
@@ -57,11 +43,11 @@ function bell(k: Kit, x: number, y: number, z: number, s = 1): Part {
 }
 function ding(b: Part, a: Anim): void { b.rz = Math.sin(a.time * 60) * 0.12 * a.pulse; b.sy = 1 - 0.25 * smooth(0.8, 1, a.pulse); }
 /** Flap of a number display: both sides carry a digit, half a turn per flip. */
-const DIG = ['one', 'two', 'three'] as const;
+const DIG = ['nine', 'eight', 'seven', 'four', 'zero', 'six', 'two', 'five', 'three', 'one'] as const;
 function flap(k: Kit, x: number, y: number, z: number, w: number, h: number, i: number): Part {
   return k.part([x, y, z], () => {
     k.box(x, y - h / 2, z, w, h, 0.05, PAL.paper, { r: 0, surf: 'paint' });
-    k.decal(DIG[i % 3]!, x, y, z + 0.031, w * 0.92, h * 0.94, PAL.paper); k.decal(DIG[(i + 1) % 3]!, x, y, z - 0.031, w * 0.92, h * 0.94, PAL.paper, { rot: [Math.PI, 0, 0] });
+    k.decal(DIG[i % 10]!, x, y, z + 0.031, w * 0.92, h * 0.94, PAL.paper); k.decal(DIG[(i + 1) % 10]!, x, y, z - 0.031, w * 0.92, h * 0.94, PAL.paper, { rot: [Math.PI, 0, 0] });
   });
 }
 /** Counts finished cycles in mem[slot]; turn = eased half turns for flap i. */
@@ -97,7 +83,7 @@ const foldingTable: ModelFn = (k) => {
   const c = clerk(k, -0.45, 0.06, -0.62, { seed: 4, look: { hair: 'short', glasses: 'none', outfit: 'tie' } }), b = bell(k, 0.72, T, 0.55, 0.8);
   k.slot('in', 0.95, T + 0.01, -0.45, 3);
   k.pickHeight = 1.75;
-  return faceNorth(k, (a) => {
+  return k.faceNorth((a) => {
     work(c, a.p, a.run, a.pulse, a.time, 0.12, 0.42); ding(b, a); lid.rx = -1.1 * smooth(0, 0.7, a.pulse); sign.rz = Math.sin(a.time * 1.1) * 0.03 + 0.03;
   }, () => {
     lowPort(k, -1, 0, true, 0.76); k.lamp(-1.7, T, 0.84, 0.07); k.plaque(-1, 0.9, 0.96);
@@ -130,7 +116,7 @@ const counter: ModelFn = (k) => {
   k.lvl(4, 5, () => { for (const s of [-1, 1]) k.ball(s * 1.76, 3.98, 0.3, 0.17, 'trim', { seg: 9 }); });
   k.lvl(5, 5, () => crown(k, 0, 3.8, 0.3, 1.4));
   k.slot('in', 1, 1.1, -1.4, 4); k.pickHeight = 3.2;
-  return faceNorth(k, (a) => { work(c, a.p, a.run, a.pulse, a.time, 0.22, 0.42); ding(b, a); count(a); flip(f[2]!, a, 1); flip(f[1]!, a, 4); flip(f[0]!, a, 16); }, () => {
+  return k.faceNorth((a) => { work(c, a.p, a.run, a.pulse, a.time, 0.22, 0.42); ding(b, a); count(a); flip(f[2]!, a, 1); flip(f[1]!, a, 4); flip(f[0]!, a, 16); }, () => {
     k.lamp(1.4, 1.29, 1.6, 0.08); k.plaque(0.85, 0.8, 1.83); k.decal('gear', 0.3, 0.8, 1.806, 0.34, 0.34, PAL.wood);
   });
 };
@@ -161,7 +147,7 @@ const doubleCounter: ModelFn = (k) => {
   k.lvl(3, 5, () => { for (const s of [-1, 1]) { k.cyl(s * 2.72, 2.9, 0.2, 0.05, 1.1, PAL.brass, { seg: 6 }); k.plate(s * 2.72 + 0.32, 3.76, 0.2, [[-0.3, -0.2], [0.35, 0], [-0.3, 0.2]], 0.04, PAL.officeBlue, { bevel: 0 }); } });
   k.lvl(5, 5, () => crown(k, 0, 4.18, 1.3, 1));
   k.slot('in', -2, 1.1, -1.4, 3); k.slot('in', 2, 1.1, -1.4, 3); k.pickHeight = 3.8;
-  return faceNorth(k, (a) => {
+  return k.faceNorth((a) => {
     const q = (a.p + 0.5) % 1; work(c1, a.p, a.run, a.pulse * (a.mem[1]! % 2), a.time, 0.22, 0.42); work(c2, q, a.run, a.pulse * (1 - (a.mem[1]! % 2)), a.time + 3, 0.22, 0.42);
     count(a); ding(b, a); mn.rz = -a.time * 0.5 - a.t; hr.rz = mn.rz / 12 - 1;
   }, () => {
@@ -211,7 +197,7 @@ const driveIn: ModelFn = (k) => {
   k.box(-2.7, 0.14, -2.42, 1.0, 2.2, 0.16, PAL.officeBlue, { r: 0.04 }); k.ball(-2.36, 1.2, -2.54, 0.07, PAL.brass, { seg: 6 }); k.decal('closed', -2.75, 1.72, -2.506, 0.56, 0.56, PAL.officeBlue, { rot: [0, Math.PI, 0] });
   k.box(0.1, 1.5, -2.36, 1.9, 1.0, 0.12, PAL.wood, { r: 0.04 }); (['form', 'arrowIn', 'stamped'] as const).forEach((d, i) => k.decal(d, 0.7 - i * 0.6, 2.0, -2.425, 0.52, 0.7, i === 1 ? PAL.officeBlue : PAL.paper, { rot: [0, Math.PI, 0] }));
   k.pickHeight = 4.4;
-  return faceNorth(k, (a) => {
+  return k.faceNorth((a) => {
     const g = bump(0.25, 0.5, 0.62, 0.85, a.p) * a.run, open = bump(0.5, 0.64, 0.86, 0.98, a.p) * a.run, over = Math.sin(smooth(0.5, 0.8, a.p) * Math.PI * 3) * 0.05 * a.run;
     tele.sx = 0.25 + g * 0.95; tele.sy = 1.15 - g * 0.5; claw.x = 0.86 * tele.sx; claw.y = Math.sin(a.time * 3) * 0.015;
     c.body.rz = -0.1 - g * 0.22; c.body.y = a.pulse * 0.08; c.handR.x = 0.3; c.handR.y = 0.06 + g * 0.08; c.handR.z = -0.32; c.handL.x = 0.3 * (1 - a.pulse); c.handL.y = 0.05 + a.pulse * 0.8 + Math.sin(a.time * 14) * 0.08 * a.pulse; c.handL.z = 0.1;
@@ -262,7 +248,7 @@ const megaCounter: ModelFn = (k) => {
   k.lvl(5, 5, () => crown(k, 0, 4.92, -1.1, 1.5));
   k.pickHeight = 5.2;
   for (const x of [-2, 0, 2]) k.slot('in', x, 1.15, -2.98, 4);
-  return faceNorth(k, (a) => {
+  return k.faceNorth((a) => {
     for (let i = 0; i < 5; i++) { const on = (Math.floor(a.t * 2) * 3) % 5 === i ? a.run : 0, ph = (a.t * 2) % 1; work(cl[i]!, (a.t * 1.15 + i * 0.37) % 1, a.run, on * bump(0, 0.25, 0.65, 1, ph), a.time + i * 1.7, 0.22, 0.42); }
     const p = (a.t * 0.5) % 1, h = slam(p, 0.62) * a.run; st.y = h * 0.92; st.sy = 1 - bump(0.68, 0.7, 0.72, 0.84, p) * 0.12 * a.run; st.ry = p < 0.6 ? smooth(0.1, 0.5, p) * 0.5 : 0.5 * (1 - smooth(0.62, 0.68, p));
     if (p >= 0.69 && a.mem[2]! < 0.69 && a.run > 0.5) { for (let s = -1; s <= 1; s += 2) { a.emit('dust', s * 1.4, 1.4, 1.1, 5, s * 1.6, 0, 1); a.emit('paper', s * 0.9, 1.6, 1.6, 3, s, 2.5, 1); } if (a.level >= 3) { a.emit('confetti', -1.5, 5.6, 1.1, 5); a.emit('confetti', 1.5, 5.6, 1.1, 5); } }

@@ -33,6 +33,8 @@ export interface ItemMesh {
   end(): void;
   setCount(n: number): void;
   setLook(i: number, item: Item): void;
+  /** Look as four packed numbers from packLook(), for callers that keep their own list. */
+  addPacked(look: Float32Array, at: number, x: number, y: number, z: number, yaw: number, tilt: number, scale: number): void;
   /** Copies look and pose of instance `from` to `to` (swap-removal). */
   copy(from: number, to: number): void;
   setPose(i: number, x: number, y: number, z: number, yaw: number, tilt?: number, scale?: number): void;
@@ -41,7 +43,7 @@ export interface ItemMesh {
 }
 
 /** Per-vertex tag: 0 page body, 1 printed top, 2 laminate rim, 3 binding, 4 wax seal and ribbon. */
-function geometry(): THREE.BufferGeometry {
+function geometry(far: boolean): THREE.BufferGeometry {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], tag: number[] = [], idx: number[] = [];
   // Bevel 0 = hard box. The first box is the shadow caster (see SHADOW_INDICES).
   const box = (cx: number, y0: number, cz: number, w: number, h: number, d: number, r: number, t: number, ry = 0) => {
@@ -58,17 +60,19 @@ function geometry(): THREE.BufferGeometry {
     };
     for (let a = 0; a < 3; a++) {
       const p = 1 << ((a + 1) % 3), q = 1 << ((a + 2) % 3);
-      for (const f of [0, 1 << a]) { if (a === 1 && f === 0 && t !== 0) continue; tri(V(f, a), V(f | p, a), V(f | p | q, a)); tri(V(f, a), V(f | p | q, a), V(f | q, a)); }
+      for (const f of [0, 1 << a]) { if (a === 1 && f === 0 && (t !== 0 || far)) continue; tri(V(f, a), V(f | p, a), V(f | p | q, a)); tri(V(f, a), V(f | p | q, a), V(f | q, a)); }
       if (r > 0) for (let e = 0; e < 4; e++) { const c0 = (e & 1 ? p : 0) | (e & 2 ? q : 0), c1 = c0 | (1 << a), f = (a + 1) % 3, g = (a + 2) % 3; tri(V(c0, f), V(c1, f), V(c1, g)); tri(V(c0, f), V(c1, g), V(c0, g)); }
     }
     if (r > 0) for (let c = 0; c < 8; c++) tri(V(c, 0), V(c, 1), V(c, 2));
   };
   const { w, h, d } = ITEM_SIZE;
+  if (far) box(0, 0, 0, w, h, d, 0, 0); else {
   box(0.012, 0, -0.01, w * 0.97, h * 0.46, d * 0.97, 0, 0, 0.035); // two slightly twisted halves read as a pile of pages
   box(0, h * 0.42, 0, w, h * 0.58, d, 0.022, 0, -0.015);
   box(0, h * 0.25, 0, w + 0.07, h * 0.4, d + 0.07, 0, 2);
   box(-w / 2 + 0.04, -0.004, 0, 0.13, h + 0.02, d + 0.015, 0, 3);
   box(0.17, h - 0.004, 0.24, 0.24, 0.045, 0.24, 0, 4, 0.5); box(0.17, h - 0.006, 0.24, 0.24, 0.045, 0.24, 0, 4, 0.5 + Math.PI / 4);
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aTag', new THREE.Float32BufferAttribute(tag, 1)); g.setIndex(idx);
@@ -81,7 +85,7 @@ flat varying vec4 vLook; flat varying float vTag; varying vec2 vPage; varying ve
 bool hiddenPart() { return (aTag > 1.5 && aTag < 2.5 && aLook.y < 0.5) || (aTag > 2.5 && aTag < 3.5 && aLook.z < 0.5) || (aTag > 3.5 && mod(aLook.w, 2.0) < 0.5); }`;
 /** In the shadow pass only the first (hard) box is drawn: 12 triangles per sheet. */
 const SHADOW_INDICES = 36;
-let mat: THREE.MeshStandardMaterial | null = null, dep: THREE.MeshDepthMaterial | null = null, geo: THREE.BufferGeometry | null = null;
+let mat: THREE.MeshStandardMaterial | null = null, dep: THREE.MeshDepthMaterial | null = null, geoNear: THREE.BufferGeometry | null = null, geoFar: THREE.BufferGeometry | null = null;
 function material(): THREE.MeshStandardMaterial {
   if (mat) return mat;
   mat = new THREE.MeshStandardMaterial(); mat.defines = { ...mat.defines, USE_UV: '' };
@@ -120,11 +124,16 @@ function depthMaterial(): THREE.MeshDepthMaterial {
   return dep;
 }
 
-export function createItemMesh(capacity = 64): ItemMesh {
-  geo ??= geometry();
+export function packLook(it: Item, out: Float32Array, o: number): void {
+  const r = it.refinements;
+  out[o] = it.kind === 'paper' ? 0 : it.kind === 'form' ? 1 : 2; out[o + 1] = r.includes('laminated') ? 1 : 0; out[o + 2] = r.includes('bound') ? 1 : 0; out[o + 3] = (r.includes('sealed') ? 1 : 0) + (it.golden ? 2 : 0);
+}
+/** far = one hard box per sheet (10 triangles) for goods in the distance. */
+export function createItemMesh(capacity = 64, far = false): ItemMesh {
+  const geo = far ? (geoFar ??= geometry(true)) : (geoNear ??= geometry(false));
   let cap = 0, look!: THREE.InstancedBufferAttribute, mesh!: THREE.InstancedMesh, count = 0;
   const make = (n: number) => {
-    const g = new THREE.BufferGeometry(); for (const k of Object.keys(geo!.attributes)) g.setAttribute(k, geo!.attributes[k]!); g.setIndex(geo!.index);
+    const g = new THREE.BufferGeometry(); for (const k of Object.keys(geo.attributes)) g.setAttribute(k, geo.attributes[k]!); g.setIndex(geo.index);
     const l = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); l.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aLook', l);
     const mats = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16); mats.setUsage(THREE.DynamicDrawUsage);
     if (mesh) { l.array.set(look.array); mats.array.set(mesh.instanceMatrix.array); mesh.geometry.dispose(); mesh.dispose(); mesh.geometry = g; mesh.instanceMatrix = mats; }
@@ -133,11 +142,7 @@ export function createItemMesh(capacity = 64): ItemMesh {
     look = l; cap = n;
   };
   make(Math.max(4, capacity)); mesh.count = 0; mesh.visible = false;
-  const setLook = (i: number, it: Item) => {
-    const a = look.array, o = i * 4, r = it.refinements;
-    a[o] = it.kind === 'paper' ? 0 : it.kind === 'form' ? 1 : 2; a[o + 1] = r.includes('laminated') ? 1 : 0; a[o + 2] = r.includes('bound') ? 1 : 0; a[o + 3] = (r.includes('sealed') ? 1 : 0) + (it.golden ? 2 : 0);
-    look.needsUpdate = true;
-  };
+  const setLook = (i: number, it: Item) => { packLook(it, look.array as Float32Array, i * 4); look.needsUpdate = true; };
   const setPose = (i: number, x: number, y: number, z: number, yaw: number, tilt = 0, s = 1) => {
     const a = mesh.instanceMatrix.array, o = i * 16, c = Math.cos(yaw), n = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt); // Ry * Rx
     a[o] = c * s; a[o + 1] = 0; a[o + 2] = -n * s; a[o + 3] = 0; a[o + 4] = n * st * s; a[o + 5] = ct * s; a[o + 6] = c * st * s; a[o + 7] = 0;
@@ -149,6 +154,7 @@ export function createItemMesh(capacity = 64): ItemMesh {
     get mesh() { return mesh; }, get count() { return count; },
     begin() { count = 0; },
     add(item, x, y, z, yaw = 0, tilt = 0, scale = 1) { if (count === cap) { mesh.count = count; make(cap * 2); } setLook(count, item); setPose(count++, x, y, z, yaw, tilt, scale); },
+    addPacked(l, at, x, y, z, yaw, tilt, scale) { if (count === cap) { mesh.count = count; make(cap * 2); } const a = look.array, o = count * 4; a[o] = l[at]!; a[o + 1] = l[at + 1]!; a[o + 2] = l[at + 2]!; a[o + 3] = l[at + 3]!; look.needsUpdate = true; setPose(count++, x, y, z, yaw, tilt, scale); },
     addMatrix(item, m) { if (count === cap) make(cap * 2); setLook(count, item); m.toArray(mesh.instanceMatrix.array, count++ * 16); },
     end() { mesh.count = count; mesh.visible = count > 0; commit(); },
     setCount, setLook, setPose, commit,

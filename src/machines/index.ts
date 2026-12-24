@@ -46,7 +46,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
   const root = new THREE.Group(); root.name = 'machines'; ctx.scene.add(root);
   const store = new PartStore(), batches = new Map<ModelData, Batch>(), farBatches = new Map<ModelData, Batch>(), ents = new Map<number, Ent>(), dying: Ent[] = [], interns = new Map<number, InternEnt>();
   const goods = new Goods(), flyers = createItemMesh(64), flights: Flight[] = [], fx = new Particles(), icons = new StatusIcons();
-  root.add(goods.mesh, flyers.mesh, fx.mesh, icons.mesh);
+  root.add(goods.near.mesh, goods.far.mesh, flyers.mesh, fx.mesh, icons.mesh);
   const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), sphere = new THREE.Sphere();
   const shapeW = () => buildModel('belt', beltCornerW, 'beltW'), shapeE = () => buildModel('belt', beltCornerE, 'beltE');
   const byUid = (uid: number) => sim.state.machines.get(uid), at = (x: number, y: number) => sim.machineAt(x, y);
@@ -120,7 +120,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
     e.batch.setMatrix(e.slot, e.x, 0, e.z, e.yaw, Math.max(0.001, s), Math.max(0.001, y), Math.max(0.001, s));
   }
   function sync(e: Ent): void {
-    const m = e.m; e.batch.setInst(e.slot, e.base, m.def === 'belt' || m.def === 'fastBelt' ? e.mask + (e.far ? 128 : 0) : (1 << (m.level - 1)) + (e.far ? 128 : 0), m.level, STATUS_CODE[m.status]);
+    const m = e.m; e.batch.setInst(e.slot, e.base, m.def === 'belt' || m.def === 'fastBelt' ? e.mask : 1 << (m.level - 1), m.level, STATUS_CODE[m.status]);
     e.batch.setFx(e.slot, e.flash, m.def === 'fastBelt' ? Math.min(11, 8 * (0.8 + m.level * 0.2)) : m.def === 'belt' ? Math.min(9, 3 * LEVEL_SPEED[m.level - 1]!) : 1.6, m.def === 'fastBelt' ? 2 : e.seed, Math.round(e.run * 16) / 16);
   }
   function dust(e: Ent, n: number): void { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; fx.spawn('dust', e.x + Math.cos(a) * e.hw, 0.15, e.z + Math.sin(a) * e.hd, 1, Math.cos(a) * 1.6, 0, Math.sin(a) * 1.6); } }
@@ -237,7 +237,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
   const outline = overlayMaterial('outline'), ghostMat = overlayMaterial('ghost');
   let hlUid: number | null = null, hlMesh: THREE.InstancedMesh | null = null, hlModel: ModelData | null = null;
   const overlay = (model: ModelData, mat: THREE.Material): THREE.InstancedMesh => {
-    const g = new THREE.BufferGeometry(); for (const k of Object.keys(model.geometry.attributes)) g.setAttribute(k, model.geometry.attributes[k]!); g.setIndex(model.geometry.index);
+    const g = new THREE.BufferGeometry(); for (const k of Object.keys(model.geometry.attributes)) g.setAttribute(k, model.geometry.attributes[k]!); g.setIndex(model.geometry.index); g.setDrawRange(model.near[0], model.near[1]);
     g.setAttribute('aInst', new THREE.InstancedBufferAttribute(new Float32Array(4), 4)); g.setAttribute('aFx', new THREE.InstancedBufferAttribute(new Float32Array([0, 0, 0, 1]), 4));
     const m = new THREE.InstancedMesh(g, mat, 1); m.frustumCulled = false; root.add(m); return m;
   };
@@ -247,7 +247,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
     if (!e) { if (hlMesh) hlMesh.visible = false; return; }
     if (hlModel !== e.model) { drop(hlMesh); hlMesh = overlay(e.model, outline); hlModel = e.model; }
     const h = hlMesh!, a = h.geometry.getAttribute('aInst') as THREE.InstancedBufferAttribute; h.visible = true;
-    a.setXYZW(0, e.base, e.batch.inst.array[e.slot * 4 + 1]! % 128, e.m.level, 0); a.needsUpdate = true;
+    a.setXYZW(0, e.base, e.batch.inst.array[e.slot * 4 + 1]!, e.m.level, 0); a.needsUpdate = true;
     h.instanceMatrix.array.set(e.batch.mesh.instanceMatrix.array.subarray(e.slot * 16, e.slot * 16 + 16)); h.instanceMatrix.needsUpdate = true;
   }
   let ghost: { def: MachineId; x: number; y: number; dir: Dir; valid: boolean } | null = null, gMesh: THREE.InstancedMesh | null = null, gDef: MachineId | null = null, gBase = 0, gx = 0, gz = 0, gyaw = 0, gPop = 0;
@@ -333,9 +333,10 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
       if (passive) e.p = (e.t * 0.5) % 1;
       else if (e.eff >= MIN_LOOP) { let a = e.simPrev, b = e.simP; if (b < a - 0.001) b += 1; e.p = (a + (b - a) * Math.min(1, alpha)) % 1; }
       else e.p = (e.p + (dt * e.run) / MIN_LOOP) % 1;
-      const icon = STATUS_ICON[m.status]; e.bad = icon ? Math.min(3, e.bad + dt) : Math.max(0, e.bad - dt * 6);
+      const icon = STATUS_ICON[m.status]; e.bad = icon ? Math.min(6, e.bad + dt) : Math.max(0, e.bad - dt * 6);
       sphere.center.set(e.x, e.model.height / 2, e.z); sphere.radius = e.radius; const seen = frustum.intersectsSphere(sphere);
-      if (seen && icon && e.bad > 1.4 && !BELTISH.has(m.def)) { const k = clamp01((e.bad - 1.4) * 4); icons.add(icon, e.x, e.model.height + 0.35 + Math.sin(time * 2.4 + e.seed * 6) * 0.06, e.z, 0.95 * (k + Math.sin(k * Math.PI) * 0.25), k); }
+      const calm = m.status === 'noInput', late = calm ? 3.5 : 1.2; // waiting is normal, so its badge comes later and smaller
+      if (seen && icon && e.bad > late && !BELTISH.has(m.def)) { const k = clamp01((e.bad - late) * 4); icons.add(icon, e.x, e.model.height + 0.35 + Math.sin(time * 2.4 + e.seed * 6) * 0.06, e.z, (calm ? 0.72 : 0.95) * (k + Math.sin(k * Math.PI) * 0.25), k); }
       if (!seen) continue;
       sync(e);
       const f = e.model.animate; if (f) { near = (cam.x - e.x) ** 2 + (cam.z - e.z) ** 2 < 3600; animate(e, f, dt); near = true; }
@@ -343,9 +344,9 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
     }
     icons.end();
     for (let i = dying.length - 1; i >= 0; i--) { const e = dying[i]!; e.dying += dt * 4.5; if (e.dying >= 1) { e.batch.remove(e); store.release(e.base, e.model.parts.length - 1); dying.splice(i, 1); } else pose_(e); }
-    updateInterns(dt, Math.min(1, alpha)); goods.update(dt, Math.min(1, alpha)); updateFlights(dt); fx.update(dt); updateHighlight(); updateGhost(dt);
+    updateInterns(dt, Math.min(1, alpha)); goods.update(dt, Math.min(1, alpha), cam.x, cam.z, farAt * 0.8); updateFlights(dt); fx.update(dt); updateHighlight(); updateGhost(dt);
     store.tex.needsUpdate = true;
-    if (thumbWait > 0) thumbWait -= dt; else { thumbWait = thumbs.step() ? 0.12 : 1e9; }
+    if (thumbWait > 0) thumbWait -= dt; else { thumbs.env = ctx.scene.environment; thumbWait = thumbs.step() ? 0.12 : 1e9; }
   }
   let tickNo = 0;
 
@@ -370,7 +371,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
     icon(def) { thumbs.env = ctx.scene.environment; return thumbs.get(def); },
     dispose() {
       offs.forEach((f) => f()); for (const b of batches.values()) b.dispose(); for (const b of farBatches.values()) b.dispose(); drop(hlMesh); drop(gMesh); arrows.dispose(); arrowGeo.dispose(); (arrows.material as THREE.Material).dispose();
-      outline.dispose(); ghostMat.dispose(); goods.items.dispose(); flyers.dispose(); fx.dispose(); icons.dispose(); thumbs.dispose(); store.tex.dispose(); root.removeFromParent();
+      outline.dispose(); ghostMat.dispose(); goods.dispose(); flyers.dispose(); fx.dispose(); icons.dispose(); thumbs.dispose(); store.tex.dispose(); root.removeFromParent();
     },
   };
 }

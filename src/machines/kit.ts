@@ -108,8 +108,8 @@ export interface ModelData {
   slots: Slot[];
   height: number;
   tris: number;
-  /** Index count of the far version: only big primitives and low-detail people. */
-  farCount: number;
+  /** Index range [start, count] of the detailed version and of the simplified far version. */
+  near: [number, number]; far: [number, number];
 }
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _n = new THREE.Vector3();
@@ -117,6 +117,8 @@ const _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _n3 = new THREE
 interface Occ { inv: THREE.Matrix4; hx: number; hy: number; hz: number }
 interface Ring { r: number; y: number; nr: number; ny: number; v: number }
 
+/** Primitives smaller than this (metres) vanish in the far version. */
+const FAR_SIZE = 0.5;
 /** Height of every belt surface; goods lie on it. */
 export const BELT_TOP = 0.42;
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -182,6 +184,20 @@ export class Kit {
     this.slots.push({ kind, x, y, z, yaw: o.yaw ?? 0, max, dx: o.dx ?? 0, dy: o.dy ?? 0.15, dz: o.dz ?? 0 });
   }
 
+  /**
+   * Turns everything drawn so far by 180 degrees (for counters modelled facing south whose visitors stand in the north)
+   * and wraps the animation accordingly. Draw what must stay put (lamp, plaque) inside `rest`.
+   */
+  faceNorth(fn: AnimateFn, rest: () => void): AnimateFn {
+    const turn = new THREE.Matrix4().makeRotationY(Math.PI);
+    for (const l of [this.pos, this.nor]) for (let i = 0; i < l.length; i += 3) { l[i] = -l[i]!; l[i + 2] = -l[i + 2]!; }
+    for (const o of this.occ) o.inv.multiply(turn);
+    for (const p of this.parts as { px: number; pz: number }[]) { p.px = -p.px; p.pz = -p.pz; }
+    for (const q of this.slots) { q.x = -q.x; q.z = -q.z; q.dx = -q.dx; q.dz = -q.dz; q.yaw += Math.PI; }
+    const parts = this.parts.slice(1); rest();
+    return (a) => { fn(a); for (let i = 0; i < parts.length; i++) { const p = parts[i]!; p.x = -p.x; p.z = -p.z; p.rx = -p.rx; p.rz = -p.rz; } };
+  }
+
   // ---------- primitives ----------
   box(x: number, y: number, z: number, w: number, h: number, d: number, color: Colour, o: BoxOpt = {}): void {
     const min = Math.min(w, h, d), r = Math.min(o.r ?? Math.min(0.07, min * 0.28), min * 0.49);
@@ -218,6 +234,14 @@ export class Kit {
     }
     if (r > 0) for (let c = 0; c < 8; c++) tri(V(c, 0), V(c, 1), V(c, 2));
     this.addOcc(w / 2, h / 2, d / 2);
+    if (r === 0 || !this.twin(Math.hypot(w, h, d))) return;
+    // far twin: hard box, 12 triangles
+    const fb = this.count();
+    for (let a = 0; a < 3; a++) for (const s of [-1, 1]) for (const [p, q] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+      const v: V3 = [0, 0, 0], i = (a + 1) % 3, j = (a + 2) % 3; v[a] = s * H[a]!; v[i] = p * H[i]!; v[j] = q * H[j]!; const y1 = v[1] > 0;
+      this.vert(v[0] * (y1 ? tx : 1), v[1], v[2] * (y1 ? tz : 1), a === 0 ? s : 0, a === 1 ? s : 0, a === 2 ? s : 0, v[i]! + ou, v[j]! + ov, color, o.surf);
+    }
+    for (let f = 0; f < 6; f++) { const t = fb + f * 4; tri(t, t + 1, t + 2); tri(t, t + 2, t + 3); }
   }
 
   cyl(x: number, y: number, z: number, r: number, h: number, color: Colour, o: CylOpt = {}): void {
@@ -229,7 +253,9 @@ export class Kit {
     if (r > 0) rings.push({ r: 0, y: y0, nr: 0, ny: -1, v: 0 }, { r: Math.max(0, r - b), y: y0, nr: 0, ny: -1, v: r });
     rings.push({ r, y: y0 + b, nr, ny, v: 0 }, { r: r2, y: y1 - b, nr, ny, v: h });
     if (r2 > 0) rings.push({ r: Math.max(0, r2 - b), y: y1, nr: 0, ny: 1, v: r2 }, { r: 0, y: y1, nr: 0, ny: 1, v: 0 });
-    this.rev(rings, o.seg ?? segs(R), 0, Math.PI * 2, color, o.surf);
+    const far: Ring[] = []; // far twin without bevels
+    if (r > 0) far.push({ r: 0, y: y0, nr: 0, ny: -1, v: 0 }, { r, y: y0, nr: 0, ny: -1, v: r }); far.push({ r, y: y0, nr, ny, v: 0 }, { r: r2, y: y1, nr, ny, v: h }); if (r2 > 0) far.push({ r: r2, y: y1, nr: 0, ny: 1, v: r2 }, { r: 0, y: y1, nr: 0, ny: 1, v: 0 });
+    this.rev(rings, o.seg ?? segs(R), 0, Math.PI * 2, color, o.surf, Math.hypot(R * 2, h), far);
     this.addOcc(R * 0.86, h / 2, R * 0.86);
   }
   /** Surface of revolution around Y; profile = [radius, height above y] from bottom to top. arc/start sweep only a sector (open ends). */
@@ -244,7 +270,7 @@ export class Kit {
       if (a && b && a[0] * b[0] + a[1] * b[1] < 0.6) rings.push({ r, y: py, nr: a[0], ny: a[1], v }, { r, y: py, nr: b[0], ny: b[1], v });
       else { const nr = (a?.[0] ?? 0) + (b?.[0] ?? 0), ny = (a?.[1] ?? 0) + (b?.[1] ?? 0), l = Math.hypot(nr, ny) || 1; rings.push({ r, y: py, nr: nr / l, ny: ny / l, v }); }
     }
-    this.rev(rings, o.seg ?? segs(R), o.start ?? 0, o.arc ?? Math.PI * 2, color, o.surf);
+    this.rev(rings, o.seg ?? segs(R), o.start ?? 0, o.arc ?? Math.PI * 2, color, o.surf, Math.hypot(R * 2, top), rings);
     if (!o.arc) { _m.multiply(new THREE.Matrix4().makeTranslation(0, top / 2, 0)); this.addOcc(R * 0.7, top / 2, R * 0.7); }
   }
   /** Ellipsoid; (x, y, z) is the CENTRE. scale stretches it per axis. */
@@ -253,7 +279,7 @@ export class Kit {
     this.xf(x, y, z, o.rot, 'y', sc);
     const rings: Ring[] = [];
     for (let i = 0; i <= lat; i++) { const a = -Math.PI / 2 + (i / lat) * Math.PI, c = i === 0 || i === lat ? 0 : Math.cos(a); rings.push({ r: c * r, y: Math.sin(a) * r, nr: c, ny: Math.sin(a), v: (i / lat) * r * 3 }); }
-    this.rev(rings, seg, 0, Math.PI * 2, color, o.surf);
+    this.rev(rings, seg, 0, Math.PI * 2, color, o.surf, r * 2 * Math.max(...sc), rings.filter((_, i) => i % 2 === 0 || i === lat));
     _m.compose(_p.set(x, y, z), _q, _s.set(1, 1, 1));
     this.addOcc(r * 0.75 * sc[0], r * 0.75 * sc[1], r * 0.75 * sc[2]);
   }
@@ -262,7 +288,7 @@ export class Kit {
     this.xf(x, y, z, o.rot, o.axis);
     const n = o.tube ?? (r < 0.05 ? 5 : 8), rings: Ring[] = [], arc = o.arc ?? Math.PI * 2;
     for (let i = 0; i <= n; i++) { const a = (i / n) * Math.PI * 2; rings.push({ r: R + Math.cos(a) * r, y: Math.sin(a) * r, nr: Math.cos(a), ny: Math.sin(a), v: (i / n) * r * 6 }); }
-    this.rev(rings, o.seg ?? Math.max(4, Math.round((segs(R) * 1.3 * arc) / (Math.PI * 2))), o.start ?? 0, arc, color, o.surf);
+    this.rev(rings, o.seg ?? Math.max(4, Math.round((segs(R) * 1.3 * arc) / (Math.PI * 2))), o.start ?? 0, arc, color, o.surf, R * 2, [0, 1, 2, 3].map((i) => rings[Math.round((i / 3) * n)]!));
   }
   /** Round pipe through points (smoothed unless straight). */
   pipe(points: V3[], r: number, color: Colour, o: { surf?: Surf; seg?: number; straight?: boolean; steps?: number } = {}): void {
@@ -396,7 +422,17 @@ export class Kit {
     this.col.push(enc(_c.r), enc(_c.g), enc(_c.b), 255);
     this.dat.push(this.part_, this.mask, SURF[surf ?? surfOf(color)] + (trim ? 32 : 0), this.lod);
   }
-  private rev(rings: Ring[], seg: number, start: number, arc: number, color: Colour, surf: Surf | undefined): void {
+  /** Starts the simplified far version of the primitive just drawn, unless it is too small to be seen from afar. */
+  private twin(size: number): boolean {
+    if (this.lod) return false;
+    this.prims[this.prims.length - 1]!.lod = 1; if (size <= FAR_SIZE) return false;
+    this.prims.push({ at: this.idx.length, lod: 2 }); return true;
+  }
+  private rev(rings: Ring[], seg: number, start: number, arc: number, color: Colour, surf: Surf | undefined, size: number, far: Ring[]): void {
+    this.sweep(rings, seg, start, arc, color, surf);
+    if (this.twin(size)) this.sweep(far, Math.min(seg, Math.max(3, Math.ceil(Math.max(5, seg * 0.55) * (arc / (Math.PI * 2))))), start, arc, color, surf);
+  }
+  private sweep(rings: Ring[], seg: number, start: number, arc: number, color: Colour, surf: Surf | undefined): void {
     const b = this.count(), n = rings.length;
     for (const g of rings) for (let i = 0; i <= seg; i++) {
       const a = start + (i / seg) * arc, c = Math.cos(a), s = Math.sin(a);
@@ -440,20 +476,20 @@ export class Kit {
       }
       this.col[i * 4 + 3] = Math.round(255 * Math.max(0.28, 1 - occ));
     }
-    // big primitives and far-only people first, details last: the far version is just a shorter draw range
-    const big: number[] = [], small: number[] = [], lo = [0, 0, 0], hi = [0, 0, 0];
+    // order: far only | both | near only, so that either version is one draw range
+    const far: number[] = [], both: number[] = [], near: number[] = [], lo = [0, 0, 0], hi = [0, 0, 0];
     this.prims.forEach((q, i) => {
       const end = this.prims[i + 1]?.at ?? this.idx.length; lo.fill(1e9); hi.fill(-1e9);
       for (let j = q.at; j < end; j++) for (let a = 0; a < 3; a++) { const v = P[this.idx[j]! * 3 + a]!; if (v < lo[a]!) lo[a] = v; if (v > hi[a]!) hi[a] = v; }
-      const size = Math.hypot(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!), out = q.lod === 2 || (q.lod === 0 && size > 0.55) ? big : small;
+      const size = Math.hypot(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!), out = q.lod === 2 ? far : q.lod === 0 && size > FAR_SIZE ? both : near;
       for (let j = q.at; j < end; j++) out.push(this.idx[j]!);
     });
-    const farCount = big.length; this.idx = big; for (const v of small) big.push(v);
+    const nf = far.length, nb = both.length; this.idx = far.concat(both, near);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2));
     g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(this.col), 4, true)); g.setAttribute('aDat', new THREE.BufferAttribute(new Uint8Array(this.dat), 4, false));
     g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
-    return { geometry: g, parts: this.parts, animate, slots: this.slots, height: this.pickHeight || height, tris: this.idx.length / 3, farCount };
+    return { geometry: g, parts: this.parts, animate, slots: this.slots, height: this.pickHeight || height, tris: (this.idx.length - nf) / 3, near: [nf, this.idx.length - nf], far: [0, nf + nb] };
   }
 }

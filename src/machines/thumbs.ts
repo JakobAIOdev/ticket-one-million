@@ -16,8 +16,16 @@ export class Thumbs {
     const key = new THREE.DirectionalLight(0xffe6bd, 2.0); key.position.set(-3, 6, 4.5); const rim = new THREE.DirectionalLight(0xbcd4f0, 0.5); rim.position.set(4, 3, -2);
     this.scene.add(key, rim, new THREE.HemisphereLight(0xe4ecf6, 0xcaa882, 0.95)); this.canvas.width = this.canvas.height = SIZE;
   }
+  private warm: 'no' | 'busy' | 'yes' = 'no';
+  /** Compiles the thumbnail shaders in the background so that the first icon does not stall a frame. */
+  private prepare(): void {
+    this.warm = 'busy'; const r = this.renderer, { batch, done } = this.make(this.scene, 'belt'), old = r.getRenderTarget(); this.scene.environment = this.env;
+    this.target(); r.setRenderTarget(this.rt); const wait = r.compileAsync(this.scene, this.cam); r.setRenderTarget(old);
+    const end = () => { this.warm = 'yes'; }; batch.mesh.removeFromParent(); wait.then(end, end).finally(() => { batch.dispose(); done(); });
+  }
+  private target(): void { if (!this.rt) { this.rt = new THREE.WebGLRenderTarget(SIZE, SIZE, { samples: 4, type: THREE.UnsignedByteType }); this.rt.texture.colorSpace = THREE.SRGBColorSpace; } }
   /** Renders one missing thumbnail; call when there is time. Returns false when all are done. */
-  step(): boolean { while (this.next < MACHINE_IDS.length) { const id = MACHINE_IDS[this.next++]!; if (!this.cache.has(id)) { this.get(id); return true; } } return false; }
+  step(): boolean { if (this.warm === 'no') this.prepare(); if (this.warm === 'busy') return true; while (this.next < MACHINE_IDS.length) { const id = MACHINE_IDS[this.next++]!; if (!this.cache.has(id)) { this.get(id); return true; } } return false; }
   get(id: MachineId): string {
     const hit = this.cache.get(id); if (hit) return hit;
     const r = this.renderer, { batch, done } = this.make(this.scene, id), def = MACHINES[id];
@@ -29,10 +37,9 @@ export class Thumbs {
     for (let i = 0; i < p.count; i += step) { v.fromBufferAttribute(p, i).applyMatrix4(inv); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
     const s = (Math.max(x1 - x0, y1 - y0, Math.max(def.w, def.h) * 0.9) / 2) * 1.08, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
     Object.assign(this.cam, { left: mx - s, right: mx + s, top: my + s, bottom: my - s }); this.cam.updateProjectionMatrix();
-    this.rt ??= new THREE.WebGLRenderTarget(SIZE, SIZE, { samples: 4, type: THREE.UnsignedByteType });
-    this.rt.texture.colorSpace = THREE.SRGBColorSpace;
+    this.target();
     const old = r.getRenderTarget(), col = r.getClearColor(new THREE.Color()), alpha = r.getClearAlpha(), auto = r.shadowMap.autoUpdate, ac = r.autoClear;
-    r.shadowMap.autoUpdate = false; r.autoClear = true; r.setClearColor(0, 0); r.setRenderTarget(this.rt); r.render(this.scene, this.cam); r.readRenderTargetPixels(this.rt, 0, 0, SIZE, SIZE, this.px);
+    r.shadowMap.autoUpdate = false; r.autoClear = true; r.setClearColor(0, 0); r.setRenderTarget(this.rt); r.render(this.scene, this.cam); r.readRenderTargetPixels(this.rt!, 0, 0, SIZE, SIZE, this.px);
     r.setRenderTarget(old); r.setClearColor(col, alpha); r.shadowMap.autoUpdate = auto; r.autoClear = ac;
     batch.dispose(); done();
     const g = this.canvas.getContext('2d')!, img = g.createImageData(SIZE, SIZE);

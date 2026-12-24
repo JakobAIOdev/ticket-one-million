@@ -34,7 +34,7 @@ export const UNI = {
 
 const VERT_PARS = /* glsl */ `
 attribute vec4 aCol; attribute vec4 aDat;
-attribute vec4 aInst; // part base, visibility mask (+128 = far version), level, status
+attribute vec4 aInst; // part base, visibility mask, level, status
 attribute vec4 aFx;   // flash, belt speed, seed (2 = fast belt), run
 uniform highp sampler2D uParts;
 varying vec4 vCol; varying vec2 vUvw; flat varying vec4 vSurf; varying vec4 vFx;
@@ -49,7 +49,7 @@ const VERT_POS = /* glsl */ `
   mat4 pm = partMatrix();
 #endif
 transformed = (pm * vec4(transformed, 1.0)).xyz;
-if ((int(aDat.y + 0.5) & int(aInst.y + 0.5) & 127) == 0 || (aDat.w > 1.5 && aInst.y < 127.5)) transformed = vec3(0.0);
+if ((int(aDat.y + 0.5) & int(aInst.y + 0.5) & 127) == 0) transformed = vec3(0.0);
 `;
 const FRAG_PARS = /* glsl */ `
 uniform sampler2D uAtlas, uDetail; uniform float uTime; uniform vec3 uTrim[6];
