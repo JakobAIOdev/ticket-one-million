@@ -20,7 +20,7 @@ register('en', {
   'sign.approved.h': 'THIS SIGN IS APPROVED', 'sign.approved.s': 'by the Department of Signs. See other sign.',
   'sign.grass.h': 'KEEP OFF THE GRASS', 'sign.grass.s': 'It was here first and has a lower number.',
   'sign.progress.h': 'BEWARE OF SUDDEN PROGRESS', 'sign.progress.s': 'Last incident: 1974',
-  'sign.counter1.h': 'COUNTER 1', 'sign.counter1.s': 'straight on, then up, then up, then up',
+  'sign.counter1.h': 'COUNTER 1', 'sign.counter1.s': 'straight on, then up, up, up and up',
   'sign.muster.h': 'ASSEMBLY POINT', 'sign.muster.s': 'in case of efficiency',
   'sign.fountain.h': 'WISHING FOUNTAIN', 'sign.fountain.s': 'Wishes are processed in order of arrival.',
   'sign.garden.h': 'THE FORM GARDEN', 'sign.garden.s': 'Please do not fill in the flower beds.',
@@ -31,7 +31,7 @@ register('en', {
   'sign.pigeons.h': 'THE PIGEONS ARE STAFF', 'sign.pigeons.s': 'They are on their break. They are always on their break.',
   'sign.photo.h': 'PHOTOGRAPHY PERMITTED', 'sign.photo.s': 'in triplicate',
   'sign.suggest.h': 'SUGGESTION BOX', 'sign.suggest.s': 'Suggested contents: a larger box.',
-  'sign.lost.h': 'LOST PROPERTY', 'sign.lost.s': 'moved. We are looking for it.',
+  'sign.lost.h': 'LOST PROPERTY', 'sign.lost.s': 'has been mislaid',
   'sign.plaque.h': 'THE UNKNOWN APPLICANT', 'sign.plaque.s': 'had every document with them',
   'sign.kiosk.forms': 'FORMS & FORMS FOR FORMS', 'sign.kiosk.ink': 'INK  •  SANDWICHES (KEPT APART)', 'sign.kiosk.tickets': 'DOUGHNUTS, PRE-NUMBERED', 'sign.kiosk.lost': 'UMBRELLAS, PREVIOUSLY YOURS',
 });

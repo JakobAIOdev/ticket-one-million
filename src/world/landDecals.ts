@@ -66,7 +66,7 @@ export function createDecals(contacts: readonly [number, number, number, number,
   for (const [x, z, rx, rz, k] of contacts) quad('blob', x, z, rx * 2, rz * 2, 0, k, 0x2a1c14, 0.008);
   lines(SECTIONS[0]!.points, 0.34); lines(SECTIONS[3]!.points, 0.26); lines(SECTIONS[2]!.points, 0.26); lines(FEEDER, 0.5);
   feet(SECTIONS[0]!.points, 23, 0.5); feet(SECTIONS[3]!.points, 41, 0.4); feet(SECTIONS[2]!.points, 37, 0.4); feet(FEEDER, 7, 0.6);
-  quad('seal', 0, 23, 8.6, 8.6, 0, 0.72); quad('here', 0, 30, 1.7, 1.7, 0, 0.72);
+  quad('seal', 0, 23, 8.6, 8.6, 0, 0.86); quad('here', 0, 30, 1.7, 1.7, 0, 0.72);
   quad('keep', 0, 47, 22, 2.15, Math.PI, 0.5); quad('back', 0, 43.4, 9, 1.29, 0, 0.55);
   for (const z of [-60, -70, -80]) for (const x of [-2, 2]) quad('arrow', x, z, 1.3, 2.6, 0, 0.5);
 

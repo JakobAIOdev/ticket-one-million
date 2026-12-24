@@ -16,10 +16,12 @@ function leafGeo(w: number, l: number): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, -l / 2, 0, w / 2, l * 0.08, -w * 0.16, 0, l / 2, 0, -w / 2, l * 0.08, -w * 0.16], 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g;
 }
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), _e = new THREE.Euler();
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), _e = new THREE.Euler(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _b = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
 /** Adds a leaf at p facing n; `smooth` is the normal used for shading so that the crown lights like one volume. */
 function leaf(b: GeoBuilder, geo: THREE.BufferGeometry, p: THREE.Vector3, n: THREE.Vector3, size: number, tilt: number, c: THREE.Color, r: R): void {
-  _q.setFromUnitVectors(Z, n).multiply(_q2.setFromEuler(_e.set((r() - 0.35) * tilt, (r() - 0.5) * tilt, r() * 6.28)));
+  // frame with the tip upward along the surface, then lift the tip outward: crowns feather instead of looking wrapped
+  _x.crossVectors(UP, n); if (_x.lengthSq() < 0.05) _x.set(1, 0, 0); _x.normalize(); _y.crossVectors(n, _x).normalize(); _z.copy(n); _q.setFromRotationMatrix(_b.makeBasis(_x, _y, _z.crossVectors(_x, _y)));
+  _q.multiply(_q2.setFromEuler(_e.set((r() - 0.05) * tilt, (r() - 0.5) * tilt, (r() - 0.5) * 2.2)));
   b.add(geo, c, _m.compose(p, _q, _s.setScalar(size)));
 }
 const _c = new THREE.Color();
@@ -56,7 +58,7 @@ export function pollard(seed: number): THREE.BufferGeometry {
 /** Tall poplar, about 14 m. */
 export function poplar(seed: number): THREE.BufferGeometry {
   const b = new GeoBuilder(), r = rng(seed), k = GREENS.poplar; trunk(b, 0.3, 0.2, 2.4);
-  const n = 7; for (let i = 0; i < n; i++) { const u = i / (n - 1), w = 1.95 * Math.pow(Math.sin(0.55 + u * 2.35), 0.8) * (1 - u * 0.30), a = i * 2.4; blob(b, Math.cos(a) * 0.22, 2.5 + u * 10.2, Math.sin(a) * 0.22, w, 1.75 - u * 0.35, w, 58, 0.72, k, 0.5, 14, r); }
+  const n = 7; for (let i = 0; i < n; i++) { const u = i / (n - 1), w = 1.95 * Math.pow(Math.sin(0.55 + u * 2.35), 0.8) * (1 - u * 0.30), a = i * 2.4; blob(b, Math.cos(a) * 0.22, 2.5 + u * 10.2, Math.sin(a) * 0.22, w, 2.35 - u * 0.55, w, 58, 0.72, k, 0.5, 14, r); }
   return b.build();
 }
 /** Clipped double cone. */

@@ -101,6 +101,7 @@ const PAINT = `
       float rt = length(p - vec2(0.0, -150.0)); bb = max(bb, step(dTower, 0.0) * max(ln(rt - 77.6, 0.5, fm), ln(rt - 72.0, 0.2, fm)));
       float rf = length(p - vec2(${FOUNTAIN.x.toFixed(1)}, ${FOUNTAIN.z.toFixed(1)})); float rnd = fill(rf - 14.5, 0.05);
       bb = mix(max(bp, bb), max(ln(rf - 13.6, 0.4, fm), ln(rf - 10.4, 0.16, fm)), rnd);
+      bb *= smoothstep(4.2, 4.4, length(p - vec2(0.0, 23.0)));
       pv = mix(pv, ${v3(PAL.terracotta)} * (0.86 + 0.28 * n2.r) * mix(1.0, s, 0.5) * 1.02, bb * 0.84);
       // blue and brass inlays: the axis everybody is supposed to follow
       float ax = max(ln(abs(p.x) - 4.0, 0.11, f.x), max(ln(abs(p.x) - 7.3, 0.11, f.x) * fill(max(dAve, p.y + 56.0), 0.05), ln(dCorner + 0.7, 0.07, fm))) * step(p.y, 66.0) * (1.0 - rnd);
