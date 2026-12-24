@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { fmt, fmtFull, t } from '@/shared/i18n';
 import { Icon } from '../icons';
 import { Btn, Card, Key, Scrim, Stamp } from '../kit/kit';
-import { go, settings, ui, useEvent, useFrame, useSel } from '../store';
+import { cinema, go, screen, settings, ui, useEvent, useFrame, useSel } from '../store';
 import { Booth } from './clerk';
 import { SCRIPT, duration, type Act, type Step } from './logic';
-import { Barcode, Ticket, useEscape } from './parts';
+import { StageClock } from '@/audio/stage';
+import { useEscape } from './parts';
 
 /** Which part of the finale the screen plays; set before go('finale'). */
 export const act = signal<Act>('need27B');
@@ -19,7 +20,7 @@ export function FinaleScreen() {
   useEvent('loaded', () => { if (ui.sim.state.finale === 'none') go('none'); });
   const next = () => { if (i + 1 < steps.length) setI(i + 1); else go('none'); };
   /** Skipping goes to the next thing that is more than talk. */
-  const skip = () => { const k = steps.findIndex((s, n) => n > i && s.kind !== 'say' && s.kind !== 'note'); if (k < 0) go('none'); else setI(k); };
+  const skip = () => { const k = steps.findIndex((s, n) => n > i && s.kind !== 'say'); if (k < 0) go('none'); else setI(k); };
   switch (step.kind) {
     case 'certificate': return <Certificate />;
     case 'dark': return <Dark onNext={next} />;
@@ -29,10 +30,10 @@ export function FinaleScreen() {
 
 const SPEED = 46; // characters per second
 function Talk({ steps, i, step, onNext, onSkip }: { steps: readonly Step[]; i: number; step: Step; onNext: () => void; onSkip: () => void }) {
-  const text = t(step.kind === 'ticket' ? 'ui.scr.fin.drawn' : step.kind === 'say' || step.kind === 'note' ? step.key : '');
+  const text = t(step.kind === 'say' ? step.key : '');
   const a = useRef<HTMLSpanElement>(null), b = useRef<HTMLSpanElement>(null), box = useRef<HTMLDivElement>(null); const run = useRef({ n: 0, text: '' });
   const show = (n: number) => { run.current.n = n; const k = Math.floor(n); if (a.current && b.current) { a.current.textContent = text.slice(0, k); b.current.textContent = text.slice(k); } box.current?.classList.toggle('talk', n < text.length && step.kind === 'say'); };
-  useEffect(() => { run.current.text = text; show(settings.value.reducedMotion ? text.length : 0); if (step.kind === 'say' && step.pose === 'stamp') { const h = setTimeout(() => ui.play('stampPerfect'), 420); return () => clearTimeout(h); } if (step.kind === 'ticket') ui.play('put'); return undefined; }, [i]);
+  useEffect(() => { run.current.text = text; show(settings.value.reducedMotion ? text.length : 0); if (step.kind === 'say' && step.pose === 'stamp') { const h = setTimeout(() => ui.play('stampPerfect'), 420); return () => clearTimeout(h); } return undefined; }, [i]);
   useFrame((dt) => { const r = run.current; if (r.n < text.length) show(Math.min(text.length, r.n + dt * (/[.,?!]/.test(text[Math.floor(r.n) - 1] ?? '') ? SPEED / 5 : SPEED))); });
   /** First press completes the line, the second one goes on. */
   const press = () => { if (run.current.n < text.length) { show(text.length); return; } ui.play('uiClick'); onNext(); };
@@ -41,12 +42,13 @@ function Talk({ steps, i, step, onNext, onSkip }: { steps: readonly Step[]; i: n
     const key = (e: KeyboardEvent) => { if (e.repeat || (e.code !== 'KeyE' && e.code !== 'ArrowRight')) return; e.preventDefault(); pressRef.current(); };
     addEventListener('keydown', key); return () => removeEventListener('keydown', key);
   }, []);
+  useFocusMain(0);
   const pressRef = useRef(press); pressRef.current = press;
   const talk = steps.filter((s) => s.kind === 'say'), last = i === steps.length - 1;
   const speaker = step.kind === 'say';
   return <div class="s-finale" ref={box} role="dialog" aria-modal="true" aria-label={t('ui.scr.fin.label')} onClick={press}>
     <div class="s-talk">
-      <div class="frame">{step.kind === 'ticket' ? <div class="drawn"><Ticket><small>{t('ui.scr.title.office')}</small><b>{t('ui.scr.title.next')}</b><Barcode seed={1_000_001} /></Ticket></div> : step.kind === 'say' || step.kind === 'note' ? <Booth pose={step.pose} /> : null}</div>
+      <div class="frame">{step.kind === 'say' && <Booth pose={step.pose} />}</div>
       <Card class="words" clip={-2.4}>
         <div class={speaker ? 'who' : 'who none'}>{speaker ? t('ui.scr.fin.clerk') : ''}{speaker && <span class="num">{t('ui.scr.fin.page', { a: Math.min(i + 1, talk.length), b: talk.length })}</span>}</div>
         <p class={speaker ? 'line' : 'line note'} aria-label={text}><span ref={a} aria-hidden="true" /><span ref={b} class="rest" aria-hidden="true" /></p>
@@ -59,6 +61,36 @@ function Talk({ steps, i, step, onNext, onSkip }: { steps: readonly Step[]; i: n
   </div>;
 }
 
+/** Shared with ChapterCard, which waits for the stage to be empty before it brings the certificate. */
+export const stage = new StageClock();
+/** While the world stages the ending: its lines along the bottom edge, nothing in front of the picture. */
+/** Set when the player skips the farewell; ChapterCard then opens the last part at once. */
+export const skipped = signal(false);
+export function Subtitles() {
+  const [view, setView] = useState<{ key: string | null; on: boolean; skip: boolean }>({ key: null, on: false, skip: false }); const shown = useRef(0);
+  useEvent('loaded', () => { stage.reset(); });
+  useEffect(() => () => { cinema.value = false; stage.reset(); }, []);
+  useFrame((dt) => {
+    const scene = stage.step(Math.min(dt, 0.25), ui.sim.state.finale), on = scene === 'hand' || scene === 'farewell';
+    cinema.value = on; shown.current = on ? shown.current + dt : 0;
+    const key = stage.line(), skip = on && shown.current > 4;
+    if (key !== view.key || on !== view.on || skip !== view.skip) setView({ key, on, skip });
+  });
+  useEffect(() => {
+    if (!view.skip) return undefined;
+    const key = (e: KeyboardEvent) => { if (e.repeat || e.code !== 'Enter' || screen.value !== 'none') return; e.preventDefault(); ui.play('uiClick'); stage.finish(); skipped.value = true; };
+    addEventListener('keydown', key); return () => removeEventListener('keydown', key);
+  }, [view.skip]);
+  if (screen.value !== 'none' || !view.on) return null;
+  const note = view.key?.startsWith('ui.');
+  return <div class="s-subs">
+    <div aria-live="polite">{view.key && <p key={view.key} class={note ? 'k-card note' : 'k-card'}>{!note && <b>{t('ui.scr.fin.clerk')}</b>}{t(view.key)}</p>}</div>
+    {view.skip && <span class="k-card skip">{t('ui.scr.fin.skipAll')} <Key>Enter</Key></span>}
+  </div>;
+}
+
+/** These two have no focus trap; Enter should still go on. */
+const useFocusMain = (when: unknown) => useEffect(() => { document.querySelector<HTMLElement>('.s-finale [data-autofocus]')?.focus({ preventScroll: true }); }, [when]);
 function Dark({ onNext }: { onNext: () => void }) {
   const [ready, setReady] = useState(false); const line = useRef<HTMLParagraphElement>(null); const s = useRef({ t: 0, n: 0 });
   const text = t('finale.ending.6');
@@ -69,6 +101,7 @@ function Dark({ onNext }: { onNext: () => void }) {
     if (c.t > 4 && !ready) setReady(true);
   });
   const done = () => { if (s.current.t > 0.6) onNext(); };
+  useFocusMain(ready);
   useEscape(done);
   return <div class="s-finale dark on-dark" role="dialog" aria-modal="true" aria-label={text} onClick={done}>
     <p ref={line} class="next-please" aria-hidden="true" />
@@ -78,9 +111,7 @@ function Dark({ onNext }: { onNext: () => void }) {
 
 function Certificate() {
   const s = useSel((g) => ({ ...g.stats })), time = useSel((g) => Math.floor(g.time)), shift = useSel((g) => g.shift), done = useSel((g) => g.finale === 'done'), team = useSel((g) => g.players.size - 1);
-  const [ask, setAsk] = useState(false); const acc = useRef(0);
-  // The sim ends the ending by itself after a while; whoever has read everything need not wait for it.
-  useFrame((dt) => { acc.current += dt; if (acc.current < 0.5) return; acc.current = 0; const c = { type: 'finaleAction' } as const; if (ui.sim.state.finale === 'ending' && ui.sim.validate(c, ui.sim.me).ok) ui.sim.dispatch(c); });
+  const [ask, setAsk] = useState(false);
   useEffect(() => { const h = setTimeout(() => ui.play('stampPerfect'), 500); return () => clearTimeout(h); }, []);
   const keep = () => go('none');
   useEscape(() => { if (!ask) keep(); });

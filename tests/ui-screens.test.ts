@@ -3,6 +3,8 @@ import { en as content } from '@/content/i18n/en';
 import { PLAYER_COLORS } from '@/shared/render';
 import { en } from '@/ui/text/screens';
 import { en as kit } from '@/ui/text/kit';
+import { LINES, StageClock, type Cue } from '@/audio/stage';
+import { UI_TEXT } from '@/ui/i18n';
 import { createSim } from '@/sim';
 import type { GameState } from '@/shared/types';
 import { BADGES, CARD_TIME, CHAPTER_NEWS, CardQueue, Director, SCRIPT, actFor, colorIndex, defaultUrl, duration, importError, isLocalUrl, loadPrefs, savePrefs, validRoom, validUrl } from '@/ui/screens/logic';
@@ -53,18 +55,18 @@ describe('finale', () => {
     expect(got).toEqual(['need27B', 'stamp27B', 'ending']);
   });
   test('an act stays due until the screen could open', () => {
-    const d = new Director(); d.sample('handOver', null); d.sample('ending', null);
+    const d = new Director(); d.sample('handOver', null); expect(d.sample('ending', null)).toBeNull(); expect(d.sample('done', null)).toBe('ending');
     expect(d.sample('done', null)).toBe('ending');
   });
   test('loading: an open ending is shown, a finished one is not, a repair snapshot does not repeat it', () => {
-    const d = new Director(); expect(d.sample('ending', null)).toBe('ending'); d.taken();
-    d.reset(); expect(d.sample('ending', null)).toBeNull();
+    const d = new Director(); expect(d.sample('ending', null)).toBeNull(); expect(d.sample('done', null)).toBe('ending'); d.taken();
+    d.reset(); expect(d.sample('done', null)).toBeNull();
     const e = new Director(); expect(e.sample('done', null)).toBeNull(); expect(e.sample('need27B', 'finaleTalk')).toBeNull();
     const f = new Director(); expect(f.sample('need27B', 'finalePrint')).toBeNull(); expect(f.sample('stamp27B', 'finaleStamp')).toBe('stamp27B');
   });
   test('a second shift gets its own ending', () => {
-    const d = new Director(); d.sample('ending', null); d.taken(); d.reset(); d.sample('none', null); d.sample('handOver', null);
-    expect(d.sample('ending', null)).toBe('ending');
+    const d = new Director(); d.sample('ending', null); d.sample('done', null); d.taken(); d.reset(); d.sample('none', null); d.sample('handOver', null);
+    expect(d.sample('done', null)).toBe('ending');
   });
 });
 
@@ -82,13 +84,25 @@ test('the real sim leads through the same acts', () => {
   // The printing itself belongs to the sim tests; here only the hand-over of the dialogues counts.
   const s = sim.state as GameState; const form = s.players.get(sim.me)!.carry.at(-1)!; form.kind = 'form'; s.finale = 'stamp27B'; look();
   expect(sim.dispatch({ type: 'finaleAction', grade: 'ok' }).ok).toBe(true); look();
-  expect(sim.dispatch({ type: 'finaleAction' }).ok).toBe(true); look();
-  expect(got).toEqual(['need27B', 'stamp27B', 'ending']);
-  for (let i = 0; i < 130; i++) { sim.tick(0.05); look(); }
-  expect(sim.dispatch({ type: 'finaleAction' }).ok).toBe(true); look();
+  expect(sim.state.finale).toBe('handOver'); const c = new StageClock(); c.step(0, 'stamp27B');
+  for (let i = 0; i < 2400 && (sim.state.finale !== 'done' || c.scene !== 'over'); i++) { sim.tick(0.05); c.step(0.05, sim.state.finale); look(); }
+  expect(c.scene).toBe('over'); // the staged scenes come to their end
   expect(sim.state.finale).toBe('done'); expect(got.length).toBe(3);
   expect(sim.dispatch({ type: 'newShift' }).ok).toBe(true);
   expect([sim.state.shift, sim.state.money, sim.state.time, sim.state.finale]).toEqual([1, 100, 0, 'none']);
+});
+
+describe('stage clock', () => {
+  const run = (c: StageClock, phase: Parameters<StageClock['step']>[1], sec: number, cues: Cue[] = []) => { for (let i = 0; i < sec * 20; i++) c.step(0.05, phase, (q) => cues.push(q)); return cues; };
+  test('waits in the hand-over scene, then plays the farewell once', () => {
+    const c = new StageClock(), cues: Cue[] = []; run(c, 'none', 1); run(c, 'handOver', 40, cues); expect(c.scene).toBe('hand'); expect(cues).toEqual(['take', 'slam', 'cap']);
+    run(c, 'ending', 45, cues); expect(c.scene).toBe('farewell'); run(c, 'done', 18, cues); expect(c.scene).toBe('over'); expect(cues.slice(3)).toEqual(['capOn', 'suitcase', 'lift', 'arrive', 'chair', 'ticket']);
+  });
+  test('a quick hand-over still shows every scene, a loaded ending none, skipping ends it', () => {
+    const c = new StageClock(); run(c, 'none', 1); run(c, 'handOver', 2); run(c, 'ending', 5); expect(c.scene).toBe('hand'); run(c, 'ending', 5); expect(c.scene).toBe('farewell'); c.finish(); expect(c.scene).toBe('over');
+    const d = new StageClock(); run(d, 'done', 1); expect(d.scene).toBe('over'); run(d, 'none', 1); expect(d.scene).toBe('off');
+  });
+  test('every line has a text', () => { for (const k of [...LINES.hand, ...LINES.farewell]) expect({ ...content, ...UI_TEXT }[k[2]], k[2]).toBeTruthy(); });
 });
 
 describe('co-op form', () => {

@@ -28,13 +28,15 @@ export const beat = signal(0);
 export const langRev = signal(0);
 export const settings = signal<Settings>(null as unknown as Settings);
 export const screen = signal<ScreenId>('title');
+/** True while the staged ending plays in the world: the HUD leaves the picture. */
+export const cinema = signal(false);
 /** Where Esc leads from nested screens (settings and co-op open from title and pause). */
 const back: ScreenId[] = [];
 
 export function go(id: ScreenId): void {
   const from = screen.value;
   if (id === from) return;
-  if ((id === 'settings' || id === 'coop') && from !== 'none' && !isBinder(from)) back.push(from); else back.length = 0;
+  if ((id === 'settings' || id === 'coop' || id === 'credits') && from !== 'none' && !isBinder(from)) back.push(from); else back.length = 0;
   setScreen(id, id === 'none' ? 'uiClose' : 'uiOpen');
 }
 export function goBack(): void {

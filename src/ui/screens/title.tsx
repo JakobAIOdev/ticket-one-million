@@ -17,6 +17,7 @@ export function TitleScreen() {
   const time = useSel((s) => Math.floor(s.time)), left = useSel((s) => Math.ceil(s.remaining)), chapter = useSel((s) => s.chapter), over = useSel((s) => s.finale === 'done');
   const net = useNet(), online = inRoom(net.status) || net.guest, run = hasRun(time) || online;
   const [ask, setAsk] = useState(false);
+  useEffect(() => { document.querySelector<HTMLElement>('.s-go')?.focus({ preventScroll: true }); }, []); // Enter starts without reaching for the mouse
   useEffect(() => {
     const unlock = () => ui.audio.unlock();
     addEventListener('pointerdown', unlock, { once: true }); addEventListener('keydown', unlock, { once: true });

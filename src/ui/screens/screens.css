@@ -119,13 +119,13 @@
 .s-chapter li{display:grid;justify-items:center;align-content:start;gap:.1rem;text-align:center;font:700 .92rem/1.15 var(--round)}.s-chapter li img{width:4.2rem;height:4.2rem;object-fit:contain}
 .s-chapter .none{font-style:normal;color:var(--ink-2);margin-bottom:0!important}
 /* ---- finale ---- */
-.s-finale{position:absolute;inset:0;pointer-events:auto;background:#1f1a1a66;animation:k-fade .3s both;cursor:pointer}
+.s-finale{position:absolute;inset:0;pointer-events:auto;animation:k-fade .3s both;cursor:pointer}
 .s-finale .k-card{cursor:default}
-.s-talk{position:absolute;left:50%;bottom:4rem;width:min(74rem,94vw);translate:-50% 0;display:grid;grid-template-columns:25rem 1fr;align-items:end}
-.s-talk .frame{position:relative;z-index:1;height:23rem;border:.75rem solid var(--wood);border-radius:.9rem;overflow:hidden;background:var(--manila);box-shadow:var(--sh-lg),inset 0 0 0 .15rem var(--brass)}
-.s-talk .words{min-height:16.5rem;margin-left:-1.2rem;padding:1.7rem 2.2rem 1.4rem 3.2rem;display:flex;flex-direction:column;cursor:pointer!important}
+.s-talk{position:absolute;left:50%;bottom:1.8rem;width:min(62rem,94vw);translate:-50% 0;display:grid;grid-template-columns:17rem 1fr;align-items:end}
+.s-talk .frame{position:relative;z-index:1;height:15.6rem;border:.6rem solid var(--wood);border-radius:.9rem;overflow:hidden;background:var(--manila);box-shadow:var(--sh-lg),inset 0 0 0 .15rem var(--brass)}
+.s-talk .words{min-height:13rem;margin-left:-1rem;padding:1.3rem 1.8rem 1.2rem 2.6rem;display:flex;flex-direction:column;cursor:pointer!important}
 .s-talk .who{display:flex;justify-content:space-between;padding:0 3rem .6rem 0;min-height:2rem;font:700 1.08rem/1.2 var(--round);color:#94482a}.s-talk .who span{color:var(--ink-2);font-weight:600;font-size:.95rem}
-.s-talk .line{flex:1;font:600 1.75rem/1.4 var(--type)}.s-talk .line.note{color:var(--ink-2)}.s-talk .rest{visibility:hidden}
+.s-talk .line{flex:1;font:600 1.45rem/1.4 var(--type)}.s-talk .rest{visibility:hidden}
 .s-booth{display:block;width:100%;height:100%}
 .s-booth .fig,.s-booth .hand,.s-booth .pupils,.s-booth .cap-off,.s-booth .paper{transition:transform .6s cubic-bezier(.3,1,.4,1),opacity .4s}
 .s-booth .fig{transform:translateY(8px)}.s-booth .breath{animation:s-breath 3.8s ease-in-out infinite;transform-origin:180px 330px}
@@ -141,8 +141,6 @@
 .p-bare .cap-off,.p-leave .cap-off{transform:translate(180px,380px) scale(1.7)}
 .p-leave .fig{transform:translate(-86px,-34px)}.p-leave .pupils{transform:translateX(5px)}.p-leave .hr{transform:translate(-4px,-40px) rotate(8deg)}
 .p-empty .fig{transform:translate(-330px,-34px);opacity:0}
-.s-talk .drawn{height:100%;padding:0 2.2rem;background:var(--blue);box-shadow:inset 0 1.1rem 0 #14202f}
-.s-talk .drawn .s-ticket{animation:s-feed 2.2s both;padding-top:1rem}.s-talk .drawn .s-ticket-paper{display:grid;gap:.9rem;padding:3rem 1.2rem 1.8rem;text-align:center}.s-talk .drawn small{font:600 1.05rem/1 var(--type)}.s-talk .drawn b{font:700 2.9rem/1.1 var(--type);color:var(--red);letter-spacing:-.02em}
 .s-finale.dark{background:#0d0b0c;animation:k-fade 1.1s both;display:grid;place-items:center}
 .s-finale.still-dark{animation:none;cursor:default}
 .s-finale .next-please{font:700 5.6rem/1.1 var(--type);color:#fbf5e4;min-height:6.2rem}
@@ -169,3 +167,8 @@
 .s-credits .sig{width:11rem;padding:0 .5rem!important}.s-credits .sig svg{display:block;width:10rem;height:3.2rem}.s-credits .sig i{font:500 1rem/1 var(--type);color:var(--ink-2);padding-left:.5rem}
 .s-credits footer{display:flex;align-items:center;justify-content:space-between;gap:2rem;margin-top:1.3rem}.s-credits footer p{color:var(--ink-2)}
 .s-credits .circ{position:absolute;right:2.4rem;top:1.7rem}
+/* ---- subtitles of the staged ending: one slip at the bottom edge, the picture stays free ---- */
+.s-subs{position:absolute;left:0;right:0;bottom:2rem;display:grid;justify-items:center;text-align:center}
+.s-subs p{display:grid;gap:.2rem;max-width:52rem;padding:.65rem 1.6rem .75rem;font:600 1.3rem/1.35 var(--type);text-wrap:balance;animation:k-rise .24s var(--ease) both}
+.s-subs p b{font:700 .92rem/1.2 var(--round);color:var(--terra-d)}.s-subs p.note{font-style:italic;color:var(--ink-2)}
+.s-subs .skip{position:absolute;right:1.6rem;bottom:0;padding:.4rem .7rem;font:700 .9rem/1.2 var(--round)}

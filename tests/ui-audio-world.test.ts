@@ -13,7 +13,8 @@ import { fakeSim, type FakeSim } from '../dev/ui-fake';
 /** Stands in for the engine: a clock and a list of what was asked for. */
 function rig(chapter = 3) {
   const sim = fakeSim(chapter), heard: string[] = [], clock = { currentTime: 10 }, counts = { served: 0, cadence: 0, duck: 0 };
-  const e = { kit: { ctx: clock, rng: mulberry(3) }, listener: { x: 0, y: 1.7, z: 12, yaw: 0 }, music: { duck: () => counts.duck++ }, onTick: null, play: (id: string) => { heard.push(id); return true; }, served: () => counts.served++, recently: (id: string) => heard.includes(id), cadence: () => counts.cadence++ };
+  const stage = { reset: () => {} };
+  const e = { stage, kit: { ctx: clock, rng: mulberry(3) }, listener: { x: 0, y: 1.7, z: 12, yaw: 0 }, music: { duck: () => counts.duck++ }, onTick: null, play: (id: string) => { heard.push(id); return true; }, served: () => counts.served++, recently: (id: string) => heard.includes(id), cadence: () => counts.cadence++ };
   const off = connectWorld(sim, e as unknown as Engine); const uid = (def: string) => [...sim.state.machines.values()].find((m) => m.def === def)!.uid;
   const say = <K extends keyof SimEvents>(k: K, ev: SimEvents[K], sec = 1): string[] => { heard.length = 0; clock.currentTime += sec; sim.emit(k, ev); return [...heard]; };
   return { sim, heard, clock, counts, uid, say, off, e };
@@ -39,7 +40,7 @@ describe('sim events to sounds', () => {
   });
   test('machines far away are not worth a sound; finale and chapter', () => {
     const { say, uid, e, counts } = rig(); expect(say('produced', { uid: uid('paperMill'), kind: 'paper' })).toEqual([]); e.listener.x = -20; e.listener.z = 10; expect(say('produced', { uid: uid('paperMill'), kind: 'paper' })).toEqual(['mPaper']);
-    expect(say('chapter', { chapter: 4 })).toEqual(['chapter']); say('finale', { phase: 'done' }); expect(counts.cadence).toBe(1);
+    expect(say('chapter', { chapter: 4 })).toEqual(['chapter']); expect(say('finale', { phase: 'handOver' })).toEqual(['finale']); expect(say('finale', { phase: 'done' })).toEqual([]); expect(counts.cadence).toBe(0); // the stage clock ends the music, not the phase
   });
 });
 describe('space', () => {

@@ -56,12 +56,12 @@ export function fakeHost(sim: FakeSim, icon: (d: MachineId) => string): UiHost &
     position: { x: 2, y: 1.7, z: 22 }, yaw: 0.4, target: null, mode: 'walk', stampRing: null, locked: true,
     startBuild: () => { player.mode = 'build'; }, cancelMode: () => { player.mode = 'walk'; }, setEnabled: () => {}, teleport: () => {}, update: () => {}, dispose: () => {},
   };
-  const fns = new Set<() => void>(); const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+  let acc = 0; const fns = new Set<() => void>(); const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
   const net: FakeNet = {
     status: 'offline', error: null, room: null, pingMs: 34, sim, presence: new Map<string, Presence>(), change: () => fns.forEach((f) => f()),
     async host() { net.status = 'connecting'; net.error = null; net.change(); await wait(500); net.status = 'hosting'; net.room = 'A38-KLM'; net.change(); },
     async join() { net.status = 'connecting'; net.error = null; net.change(); await wait(500); net.status = 'error'; net.error = 'roomNotFound'; net.change(); throw new Error('roomNotFound'); },
-    leave() { net.status = 'offline'; net.room = null; net.change(); }, sendPresence: () => {}, onChange(f) { fns.add(f); return () => { fns.delete(f); }; }, advance(dt) { sim.tick(dt); return dt / SIM_DT; },
+    leave() { net.status = 'offline'; net.room = null; net.change(); }, sendPresence: () => {}, onChange(f) { fns.add(f); return () => { fns.delete(f); }; }, advance(dt) { acc += dt; while (acc >= SIM_DT) { sim.tick(SIM_DT); acc -= SIM_DT; } return acc / SIM_DT; },
   };
   const settings: Settings = { lang: 'en', quality: 'medium', master: 0.8, music: 0.5, sfx: 0.8, sensitivity: 1, fov: 75, invertY: false, reducedMotion: false };
   return { startBuild: (d) => player.startBuild(d), setMenuOpen: () => {}, settings, updateSettings: (p) => Object.assign(settings, p), save: () => {}, wipe: () => sim.reset(), exportSave: () => sim.save(), importSave: (s) => s.length > 10, icon, player, net };

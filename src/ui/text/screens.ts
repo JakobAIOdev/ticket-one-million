@@ -60,7 +60,7 @@ export const en: Dict = {
   // --- chapter card ---
   'ui.scr.ch.no': 'Chapter {n}', 'ui.scr.ch.new': 'New on your desk', 'ui.scr.ch.none': 'Nothing new. You have everything you need.',
   // --- finale ---
-  'ui.scr.fin.label': 'Counter 1', 'ui.scr.fin.clerk': 'The clerk at Counter 1', 'ui.scr.fin.next': 'Go on', 'ui.scr.fin.skip': 'Skip', 'ui.scr.fin.page': '{a} of {b}',
+  'ui.scr.fin.label': 'Counter 1', 'ui.scr.fin.clerk': 'The clerk at Counter 1', 'ui.scr.fin.next': 'Go on', 'ui.scr.fin.skip': 'Skip', 'ui.scr.fin.skipAll': 'Skip the farewell', 'ui.scr.fin.page': '{a} of {b}',
   'ui.scr.fin.go.need27B': 'I will have one made', 'ui.scr.fin.go.stamp27B': 'Stamp it',
   'ui.scr.fin.sit': 'You sit down. The chair squeaks to the left.', 'ui.scr.fin.drawn': 'Outside, a machine hums and lets go of a piece of paper.',
   'ui.scr.cert.title': 'Certificate of Completion', 'ui.scr.cert.sub': 'Issued by the Office of Everything, Counter 1', 'ui.scr.cert.text': 'The holder of ticket 1,000,000 has waited, and has then seen to it personally.', 'ui.scr.cert.team': 'The holder of ticket 1,000,000 and {n} on the same team have waited, and have then seen to it personally.',

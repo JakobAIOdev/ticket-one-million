@@ -49,13 +49,14 @@ export function connectWorld(sim: Sim, e: Engine): () => void {
     sim.on('launched', ({ from }) => { if (calm()) return; const p = at(from), g = p ? thin(p.def.id, 4) : 0; if (p && g) e.play(p.def.id === 'tubeMail' ? 'tube' : 'cannon', { ...p, y: 2 }, { near: 5, gain: g }); }),
     // Own hands: the player module may play these too; the minimum gap in the engine keeps it to one.
     sim.on('carry', ({ player, reason }) => { if (player !== sim.me || calm()) return; if (reason === 'take' || reason === 'receive') e.play('grab'); else if (reason === 'put' || reason === 'give' || reason === 'drop') e.play('put'); }),
+    sim.on('loaded', () => { e.stage.reset(); }),
     sim.on('chapter', () => { if (!calm()) { e.play('chapter'); e.music.duck(2.6); } }),
     sim.on('upgrade', () => { if (!calm() && !e.recently('buy', 1.5)) e.play('buy', undefined, { gain: 0.5 }); }),
     sim.on('permit', () => { if (!calm()) e.play('permit', undefined, { delay: 0.12 }); }),
     sim.on('achievement', () => { if (!calm()) { e.play('achievement', undefined, { delay: 0.25 }); e.music.duck(1.2); } }),
     sim.on('eventStart', () => { if (!calm()) { e.play('eventStart'); e.music.duck(1.1); } }),
     sim.on('eventEnd', ({ success }) => { if (!calm()) e.play(success ? 'eventWin' : 'eventLost'); }),
-    sim.on('finale', ({ phase }) => { if (calm()) return; if (phase === 'done') e.cadence(); else if (phase !== 'none') e.play(({ need27B: 'eventLost', stamp27B: 'achievement', handOver: 'finale', ending: 'permit' } as const)[phase]); }),
+    sim.on('finale', ({ phase }) => { if (calm()) return; if (phase !== 'none' && phase !== 'done' && phase !== 'ending') e.play(({ need27B: 'eventLost', stamp27B: 'achievement', handOver: 'finale' } as const)[phase]); }),
   ];
   return () => { for (const f of offs) f(); };
 }

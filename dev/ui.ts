@@ -2,7 +2,9 @@
 import type { AudioApi, MachineId } from '@/shared/types';
 import { mountUi } from '@/ui';
 import { MACHINES } from '@/content/machines';
-import { fakeHost, fakeSim, fallbackNames } from './ui-fake';
+import { createAudio } from '@/audio';
+import { createSim } from '@/sim';
+import { fakeHost, fakeSim, fallbackNames, type FakeSim } from './ui-fake';
 import { SCENARIOS } from './ui-scenarios';
 
 const q = new URLSearchParams(location.search);
@@ -30,16 +32,19 @@ const icon = (d: MachineId): string => {
   u = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96"><ellipse cx="48" cy="80" rx="${w * 0.8}" ry="9" fill="#0002"/><path d="M${48 - w / 1.6} ${76 - h}h${w * 1.25}v${h}h-${w * 1.25}z" fill="${c}"/><path d="M${48 - w / 1.6} ${76 - h}l8-9h${w * 1.25}l-8 9z" fill="${c}" opacity=".6"/></svg>`)}`;
   icons.set(d, u); return u;
 };
-const sim = fakeSim(Number(q.get('ch') ?? 3)); sim.live = q.has('live');
+// ?real runs the true simulation and sound from a fresh start, without fake events.
+const real = q.has('real');
+const sim = real ? createSim(7) as unknown as FakeSim : fakeSim(Number(q.get('ch') ?? 3));
+if (!real) sim.live = q.has('live');
 const host = fakeHost(sim, icon);
 if (q.has('still')) host.settings.reducedMotion = true;
-const audio: AudioApi = { unlock: () => {}, setSettings: () => {}, update: () => {}, play: () => {} };
+const audio: AudioApi = real ? createAudio(sim) : { unlock: () => {}, setSettings: () => {}, update: () => {}, play: () => {} };
 const ui = mountUi(document.querySelector<HTMLElement>('#ui')!, sim, host, audio);
 const name = location.hash.slice(1) || 'title';
 addEventListener('hashchange', () => location.reload());
 const scene = SCENARIOS[name]; if (!scene) throw new Error(`unknown scenario ${name}`);
 let last = performance.now();
-const frame = (t: number) => { const dt = Math.min(0.1, (t - last) / 1000); last = t; host.net.advance(dt); ui.update(dt); requestAnimationFrame(frame); };
+const frame = (t: number) => { const dt = Math.min(0.1, (t - last) / 1000); last = t; host.net.advance(dt); audio.update(dt, { ...host.player.position, yaw: host.player.yaw }); ui.update(dt); requestAnimationFrame(frame); };
 requestAnimationFrame(frame);
 scene({ sim, host, ui });
 Object.assign(window, { dev: { sim, host, ui }, ready: true });

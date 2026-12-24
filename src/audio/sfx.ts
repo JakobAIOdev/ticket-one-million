@@ -3,7 +3,7 @@ import { hz, pick, range, type Rng } from './rng';
 import { wob, type Voice } from './synth';
 
 /** Sounds the module plays on its own, on top of the contract's list. */
-export type ExtraId = 'eventLost' | 'permit' | 'move' | 'mPaper' | 'mPrint' | 'mStamp' | 'mRefine' | 'till' | 'tick' | 'pat' | 'finale' | 'coo';
+export type ExtraId = 'eventLost' | 'permit' | 'move' | 'mPaper' | 'mPrint' | 'mStamp' | 'mRefine' | 'till' | 'tick' | 'pat' | 'finale' | 'applause' | 'chair' | 'coo';
 export type SoundId = SfxId | ExtraId;
 /** Notes of the music at this moment, so that bells agree with it. */
 export interface Tuning { key: number; root: number; third: number; fifth: number; pent: readonly number[] }
@@ -108,6 +108,13 @@ export const SFX: Record<SoundId, Recipe> = {
   till: { g: 0.42, prio: 1, gap: 0, max: 10, wet: 0.16, play(v, c) { coin(v, hz(up(pick(c.r, c.tune.pent), pick(c.r, [67, 72, 72, 77]))), 0.26, 0, range(c.r, 0.25, 0.55)); v.hiss({ buf: 'pink', f: 900, d: 0.02, g: 0.12 }); } },
   tick: { g: 0.6, prio: 1, gap: 0, max: 8, wet: 0.06, play(v, c) { v.hiss({ buf: 'paper', f: range(c.r, 800, 1700), a: 0.008, d: range(c.r, 0.05, 0.12), g: 0.7 }); v.tone({ f: range(c.r, 380, 560), d: 0.03, g: 0.1 }); } },
   pat: { g: 0.4, prio: 1, gap: 0, max: 8, wet: 0.06, play(v, c) { v.tone({ f: range(c.r, 170, 260), to: 120, a: 0.004, d: 0.09, g: 0.5 }); v.hiss({ buf: 'pink', type: 'lowpass', f: 900, a: 0.003, d: 0.045, g: 0.35 }); } },
+  applause: { g: 1.7, prio: 5, gap: 1, max: 2, wet: 0.3, play(v, c) { // a dozen people, politely
+    for (let i = 0; i < 34; i++) { const at = 0.05 + 2.6 * (i / 34) ** 0.9 + c.r() * 0.07, swell = Math.sin(Math.PI * Math.min(1, 0.12 + i / 38)); v.hiss({ at, buf: 'pink', f: range(c.r, 750, 1500), q: 1.3, a: 0.003, d: range(c.r, 0.035, 0.07), g: 0.75 * swell }); }
+  } },
+  chair: { g: 0.42, prio: 5, gap: 1, max: 1, wet: 0.12, play(v, c) { // sits down, then the famous squeak to the left
+    puff(v, c, 0.8, 480, 200, 0.22, 0, 0.02); thump(v, c, 0.5, 92, 0.03); wood(v, c, 210, 0.25, 0.08);
+    v.tone({ at: 0.55, type: 'triangle', f: 480, to: 690, glide: 0.16, a: 0.04, hold: 0.04, d: 0.16, g: 0.2, lp: 1500 }); v.tone({ at: 0.86, type: 'triangle', f: 640, to: 505, glide: 0.14, a: 0.03, d: 0.18, g: 0.14, lp: 1500 });
+  } },
   finale: { g: 0.75, prio: 5, gap: 0.5, max: 1, wet: 0.45, play(v, c) { thump(v, c, 1, 84); rubber(v, { ...c, p: 0.8 }, 0.5, 0.004); const k = up(c.tune.key, 48); [0, 7, 16, 23, 26].forEach((n, i) => v.bell(hz(k + n), VIBE, { at: 0.05 + i * 0.055, g: 0.2, d: 2.6 - i * 0.2, a: 0.008 })); } },
   coo: { g: 0.26, prio: 1, gap: 1, max: 1, wet: 0.15, play(v, c) { const w = wob(c.r, 0.08); [0, 0.2, 0.52].forEach((at, i) => { v.tone({ at, f: [360, 430, 385][i]! * w, to: [410, 400, 350][i]! * w, a: 0.04, hold: 0.05, d: 0.2, g: 0.4 }); v.hiss({ at, buf: 'pink', f: 420, q: 3, a: 0.05, d: 0.18, g: 0.3 }); }); } },
 };

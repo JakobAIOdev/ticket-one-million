@@ -85,7 +85,7 @@ export function actFor(phase: FinalePhase, objective: string | null): Exclude<Ac
   switch (phase) {
     case 'need27B': return objective === 'finaleTalk' ? null : 'need27B';
     case 'stamp27B': return 'stamp27B';
-    case 'ending': case 'done': return 'ending';
+    case 'done': return 'ending'; // while 'ending' runs, the world is on stage and only subtitles are shown
     default: return null;
   }
 }
@@ -95,29 +95,29 @@ export class Director {
   private due: Act | null = null;
   private fresh = true;
   private ended = false;
-  /** Loading, also the silent repair in co-op: only an ending nobody has seen yet is shown; otherwise the objective says what to do. */
+  /** Loading, also the silent repair in co-op: nothing is repeated, the objective says what to do. */
   reset(): void { this.last = null; this.due = null; this.fresh = true; }
   /** `near`: the player stands at Counter 1. The stamp talk waits for that, since the form is finished far away. */
   sample(phase: FinalePhase, objective: string | null, near = true): Act | null {
     if (phase === 'none' || phase === 'need27B') this.ended = false;
     const act = actFor(phase, objective);
-    if (act !== this.last) { this.due = (this.fresh && phase !== 'ending') || (act === 'ending' && this.ended) ? null : act; this.last = act; }
+    if (act !== this.last) { this.due = this.fresh || (act === 'ending' && this.ended) ? null : act; this.last = act; }
     this.fresh = false;
     return this.due === 'stamp27B' && !near ? null : this.due;
   }
+  /** The player went ahead; the ending is not due again when the sim gets there. */
+  close(): void { this.ended = true; this.due = null; }
   taken(): void { if (this.due === 'ending') this.ended = true; this.due = null; }
 }
 /** From `bare` on the cap is yours. */
 export type Pose = 'sit' | 'read' | 'stamp' | 'stand' | 'cap' | 'bare' | 'leave' | 'empty';
-export type Step = { kind: 'say'; key: string; pose: Pose } | { kind: 'note'; key: string; pose: Pose } | { kind: 'ticket' } | { kind: 'dark' } | { kind: 'certificate' };
+export type Step = { kind: 'say'; key: string; pose: Pose } | { kind: 'dark' } | { kind: 'certificate' };
 const say = (group: string, poses: Pose[]): Step[] => poses.map((pose, i) => ({ kind: 'say', key: `finale.${group}.${i}`, pose }));
 export const SCRIPT: Record<Act, readonly Step[]> = {
   need27B: say('need27B', ['sit', 'read', 'sit', 'sit', 'read', 'sit']),
   stamp27B: say('stamp27B', ['read', 'sit', 'sit']),
   ending: [
-    ...say('handOver', ['stamp', 'sit', 'stand', 'cap', 'bare']),
-    ...say('ending', ['bare', 'bare', 'bare', 'bare', 'bare', 'leave']),
-    { kind: 'note', key: 'ui.scr.fin.sit', pose: 'empty' }, { kind: 'ticket' }, { kind: 'dark' }, { kind: 'certificate' },
+    { kind: 'dark' }, { kind: 'certificate' },
   ],
   certificate: [{ kind: 'certificate' }],
 };

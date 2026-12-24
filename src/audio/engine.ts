@@ -1,3 +1,4 @@
+import { StageClock, type Cue } from './stage';
 import type { Settings, Sim } from '@/shared/types';
 import { createAmbience, type Ambience } from './ambience';
 import { createMixer, type Mixer } from './mixer';
@@ -12,6 +13,8 @@ import { connectWorld } from './world';
 
 export interface PlayOpt { gain?: number; pitch?: number; delay?: number; /** Metres of full loudness. */ near?: number }
 export interface Engine {
+  /** Where the staged ending stands. */
+  stage: StageClock;
   readonly kit: Kit; readonly mixer: Mixer; readonly music: Music; readonly ambience: Ambience; readonly storm: Storm; readonly listener: Listener;
   play(id: SoundId, at?: { x: number; y: number; z: number }, o?: PlayOpt): boolean;
   served(at?: { x: number; y: number; z: number }): void;
@@ -26,6 +29,8 @@ export interface Engine {
 }
 export const MAX_VOICES = 30;
 const TENDER = new Set(['need27B', 'stamp27B', 'handOver', 'ending']);
+/** Counter 1, floating in front of the player during the ending. */
+const BOOTH = { x: 0, y: 4.4, z: 6 };
 
 /** The whole sound of the game on any audio context, live or offline. */
 export function createEngine(ctx: BaseAudioContext, sim: Sim, settings: Settings, seed: number): Engine {
@@ -48,8 +53,21 @@ export function createEngine(ctx: BaseAudioContext, sim: Sim, settings: Settings
     if (s.wet) { const w = ctx.createGain(); w.gain.value = s.wet * (dist > 9 ? 1.5 : 1); pn.connect(w); w.connect(mixer.sfxWet); extra.push(w); }
     const v = new Voice(kit, t, dest); for (const n of extra) v.keep(n); v.id = id; v.prio = s.prio; v.out.gain.value = s.g * gain; s.play(v, { r: kit.rng, tune: music.tuning(t), p: pitch }); return true;
   };
+  const cue = (c: Cue): void => {
+    switch (c) {
+      case 'take': e.play('grab', BOOTH, { near: 14 }); break;
+      case 'slam': e.play('stampPerfect', BOOTH, { near: 14, pitch: 0.9 }); e.play('confetti', BOOTH, { near: 14, delay: 0.08, gain: 0.7 }); e.play('applause', undefined, { delay: 0.5 }); break;
+      case 'cap': e.play('put', BOOTH, { near: 14 }); break;
+      case 'capOn': e.play('put'); break;
+      case 'suitcase': e.play('grab', BOOTH, { near: 14 }); break;
+      case 'lift': e.play('jump', BOOTH, { near: 14, pitch: 0.8 }); e.play('applause', undefined, { gain: 0.8, delay: 0.6 }); break;
+      case 'arrive': e.play('land', { x: 2.75, y: 0, z: 8 }, { near: 12, gain: 0.6 }); break;
+      case 'chair': e.play('chair'); break;
+      case 'ticket': e.play('till', BOOTH, { near: 14 }); e.play('grab', BOOTH, { near: 14, delay: 0.3, gain: 0.7 });
+    }
+  };
   const e: Engine = {
-    kit, mixer, music, storm, listener, onTick: null, ambience: null as unknown as Ambience,
+    stage: new StageClock(), kit, mixer, music, storm, listener, onTick: null, ambience: null as unknown as Ambience,
     play(id, at, o = {}) {
       const s = SFX[id], now = ctx.currentTime, delay = o.delay ?? 0; if (!s || now + delay - (last.get(id) ?? -9) < s.gap) return false;
       const p = at ? place(listener, at.x, at.y, at.z, o.near) : null, g = (o.gain ?? 1) * (p ? p.gain : 1); if (g < 0.012) return false;
@@ -65,9 +83,10 @@ export function createEngine(ctx: BaseAudioContext, sim: Sim, settings: Settings
     setSettings(s) { mixer.set(s); },
     update(l) { listener.x = l.x; listener.y = l.y; listener.z = l.z; listener.yaw = l.yaw; e.pump(); },
     pump() {
-      const now = ctx.currentTime; if (now - pumped < 0.03 && pumped >= 0) return; pumped = now; sweep(kit);
-      if (now - ticked > 0.2) { ticked = now; e.onTick?.(); if (sim.state.finale !== 'done') ending = false; }
-      const mood: Mood = TENDER.has(sim.state.finale) ? 'tender' : ending ? 'cadence' : 'normal';
+      const now = ctx.currentTime; if (now - pumped < 0.03 && pumped >= 0) return; const gone = pumped < 0 ? 0 : Math.min(0.25, now - pumped); pumped = now;
+      const before = e.stage.scene, scene = e.stage.step(gone, sim.state.finale, cue); if (scene === 'over' && before !== 'over' && before !== 'off') e.cadence(); sweep(kit);
+      if (now - ticked > 0.2) { ticked = now; e.onTick?.(); if (sim.state.finale !== 'done' && sim.state.finale !== 'ending') ending = false; }
+      const mood: Mood = ending ? 'cadence' : TENDER.has(sim.state.finale) || scene === 'hand' || scene === 'farewell' ? 'tender' : 'normal';
       music.pump(sim.state.chapter, mood); e.ambience.pump(listener, sim.state);
       for (const g of storm.deal(now, now + 0.15, beat)) sound(g.id, Math.max(now, g.t), g.gain, g.pan, 1, 0);
     },

@@ -7,7 +7,7 @@ import { Binder } from './binder';
 import { Hud } from './hud';
 import { registerUiText } from './i18n';
 import { ChapterCard, CoopScreen, CreditsScreen, FinaleScreen, PauseScreen, SettingsScreen, TitleScreen } from './screens';
-import { beat, go, goBack, isBinder, langRev, runFrames, screen, setUi, settings, type ScreenId } from './store';
+import { beat, cinema, go, goBack, isBinder, langRev, runFrames, screen, setUi, settings, type ScreenId } from './store';
 
 const SCREENS: Partial<Record<ScreenId, () => JSX.Element>> = {
   title: TitleScreen, pause: PauseScreen, settings: SettingsScreen, coop: CoopScreen, finale: FinaleScreen, credits: CreditsScreen,
@@ -15,7 +15,7 @@ const SCREENS: Partial<Record<ScreenId, () => JSX.Element>> = {
 function App() {
   const id = screen.value; const S = SCREENS[id];
   return <div class={settings.value.reducedMotion ? 'wn still' : 'wn'} key={langRev.value}>
-    {id !== 'title' && id !== 'finale' && id !== 'credits' && <div class={id === 'none' ? 'k-hud' : 'k-hud away'}><Hud /></div>}
+    {id !== 'title' && id !== 'finale' && id !== 'credits' && <div class={id === 'none' && !cinema.value ? 'k-hud' : 'k-hud away'}><Hud /></div>}
     <ChapterCard />
     {S ? <S /> : isBinder(id) ? <Binder id={id} /> : null}
   </div>;

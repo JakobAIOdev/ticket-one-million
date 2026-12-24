@@ -1,7 +1,7 @@
 /** Title, pause, settings, co-op, chapter cards, finale and credits in all their states. */
 import { PLAYER_COLORS } from '@/shared/render';
 import type { FinalePhase, NetError } from '@/shared/types';
-import { act } from '@/ui/screens/finale';
+import { act, stage } from '@/ui/screens/finale';
 import { coopTab } from '@/ui/screens/coop';
 import { settingsTab } from '@/ui/screens/settings';
 import type { Act } from '@/ui/screens/logic';
@@ -26,6 +26,10 @@ const play = (a: Act, phase: FinalePhase, presses = 0, objective: string | null 
 const chapter = (n: number) => (s: Stage) => { s.sim.state.chapter = n; s.ui.open('none'); setTimeout(() => s.sim.emit('chapter', { chapter: n }), 100); };
 const tab = (id: 'picture' | 'sound' | 'controls' | 'save', then?: (s: Stage) => void) => (s: Stage) => { settingsTab.value = id; s.ui.open('settings'); then?.(s); };
 
+const staged = (parts: [GameState['finale'], number][]) => (s: Stage): void => {
+  s.sim.state.remaining = 0; s.sim.state.chapter = 6; s.sim.state.objective = null; s.ui.open('none'); stage.step(0, 'none');
+  for (const [phase, sec] of parts) { s.sim.state.finale = phase; for (let t = 0; t < sec; t += 0.05) stage.step(0.05, phase); }
+};
 export const scenes: Scenes = {
   title: () => {},
   'title-first': (s) => empty(s),
@@ -62,8 +66,10 @@ export const scenes: Scenes = {
   /** Opened by the listener, not by the scenario. */
   'finale-auto': ({ sim, ui }) => { ui.open('none'); setTimeout(() => { sim.state.finale = 'need27B'; sim.state.objective = { id: 'finalePrint', current: 0, target: 1, marker: null }; }, 300); },
   'finale-27b': play('need27B', 'need27B', 0, 'finalePrint'), 'finale-27b-last': play('need27B', 'need27B', 5, 'finalePrint'), 'finale-stamp': play('stamp27B', 'stamp27B'),
-  'finale-handover': play('ending', 'ending', 0), 'finale-stand': play('ending', 'ending', 2), 'finale-cap': play('ending', 'ending', 3), 'finale-bare': play('ending', 'ending', 6), 'finale-leave': play('ending', 'ending', 10),
-  'finale-sit': play('ending', 'ending', 11), 'finale-ticket': play('ending', 'ending', 12), 'finale-next-please': play('ending', 'ending', 13),
+  /** The staged ending, wound forward to one moment. */
+  'finale-handover': staged([['handOver', 9.5]]), 'finale-farewell': staged([['handOver', 22], ['ending', 11]]), 'finale-sit': staged([['handOver', 22], ['ending', 38]]), 'finale-drawn': staged([['handOver', 22], ['ending', 45], ['done', 7]]),
+  /** Runs on its own into the dark and the certificate. */
+  'finale-end': staged([['handOver', 22], ['ending', 45], ['done', 16.5]]), 'finale-next-please': play('ending', 'done'),
   'finale-certificate': play('certificate', 'done'), 'finale-certificate-wait': (s) => { s.sim.validate = () => ({ ok: false, reason: 'blocked' }); crew(s, 4); play('certificate', 'ending')(s); },
   'newshift-confirm': (s) => { play('certificate', 'done')(s); click('New shift', 300); },
   credits: ({ ui }) => ui.open('credits'),

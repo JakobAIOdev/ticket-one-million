@@ -6,7 +6,7 @@ const browser = ws && existsSync(ws) ? await chromium.connect(readFileSync(ws, '
 const ctx = await browser.newContext(); let fails = 0; const fail = (m) => { fails++; console.log(`  FAIL ${m}`); };
 const open = async () => { const p = await ctx.newPage(); p.on('pageerror', (e) => fail(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/favicon/.test(m.text())) fail(m.text()); }); await p.goto('http://localhost:5184/dev/audio.html'); await p.waitForFunction('window.ready'); return p; };
 const pages = await Promise.all(Array.from({ length: 6 }, open)), ids = await pages[0].evaluate(() => window.audioCheck.ids);
-const LONG = { gong: 8, chapter: 6, finale: 5, golden: 4, achievement: 4, permit: 4, eventStart: 4, eventWin: 4 }, loud = { master: 1, music: 1, sfx: 1 };
+const LONG = { gong: 8, chapter: 6, finale: 5, applause: 6, golden: 4, achievement: 4, permit: 4, eventStart: 4, eventWin: 4 }, loud = { master: 1, music: 1, sfx: 1 };
 const cases = [
   ...ids.map((id) => ({ name: id, seconds: LONG[id] ?? 2.4, play: [{ id, t: 0.1 }], kind: 'sfx' })),
   ...['stampOk', 'cannon', 'served'].flatMap((id) => [[-6, 22, 0, 'left'], [10, 22, 0, 'right'], [2, 12, Math.PI / 2, 'right'], [2, 12, -Math.PI / 2, 'left'], [2, 12, 0, 'mid']].map(([x, z, yaw, side], i) => ({ name: `pos-${id}-${i}`, seconds: 1.4, play: [{ id, t: 0.1, x, z }], yaw, side, kind: 'pos' }))),
