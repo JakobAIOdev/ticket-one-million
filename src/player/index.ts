@@ -10,9 +10,9 @@
  * Stamp ring: the perfect zone is the end of the ring, t >= 1 - window.
  */
 import * as THREE from 'three';
-import { PLAYER_COLORS, type RenderCtx } from '@/shared/render';
+import type { RenderCtx } from '@/shared/render';
 import {
-  CELL, SPAWN, type AudioApi, type AvatarsView, type Cell, type Command, type CrowdView, type Dir, type EmoteId,
+  CELL, SPAWN, type AudioApi, type AvatarsView, type Cell, type Command, type CrowdView, type Dir, type EmoteId, type FailReason,
   type Item, type Machine, type MachineId, type MachinesView, type PlayerView, type Presence, type Settings, type Sim, type StampGrade,
   type Target, type WorldView,
 } from '@/shared/types';
@@ -20,6 +20,7 @@ import { MACHINES } from '@/content/machines';
 import { STEP, centerOf } from '@/shared/grid';
 import { COUNTER_ONE, FINALE_BASKET } from '@/crowd/finale';
 import { Input } from './input';
+import { playerHex } from './color';
 import { createBody, launch, speedForRange, stepBody, type MoveEnv, type MoveInput, type MoveResult } from './movement';
 import { heightOf, isFlat, isStuck, machineDrift, machineGround, nearestFree, resolveMachines } from './solids';
 import {
@@ -36,6 +37,10 @@ export interface PlayerExtras {
   presence(): Presence;
   readonly action: PlayerAction;
   startMove(uid: number): void;
+  /** The ghost in build mode and why this spot is refused. */
+  readonly build: { def: MachineId; moving: boolean; reason: FailReason | null } | null;
+  /** First end of the connection in link mode. */
+  readonly linkFrom: number | null;
   emote(id: EmoteId): void;
 }
 const EYE = 1.62, BUILD_RANGE = 16, FAR_RANGE = 40, EMOTE_TIME = 2.2;
@@ -73,7 +78,7 @@ export function createPlayer(
     drift: (x, z, out) => machineDrift(at, x, z, out),
   };
 
-  const makeView = (color: number) => createViewModel({ cuff: PLAYER_COLORS[color % PLAYER_COLORS.length] });
+  const makeView = (color: number) => createViewModel({ cuff: playerHex(color) });
   let viewColor = sim.state.players.get(sim.me)?.color ?? 0;
   let view = makeView(viewColor);
   camera.add(view.group);
@@ -93,6 +98,7 @@ export function createPlayer(
   let drag: Drag | null = null, linkFrom: number | null = null, autoLink = false;
   const lastSwept: Cell = { x: NaN, y: NaN };
   const ghost: { def: MachineId; x: number; y: number; dir: Dir; valid: boolean } = { def, x: NaN, y: NaN, dir, valid: false }; let ghostOn = false;
+  const buildOut: { def: MachineId; moving: boolean; reason: FailReason | null } = { def, moving: false, reason: null };
   let highlighted: number | null = null;
   // rides
   let ride: { uid: number; kind: 'slide' | 'peopleCannon'; t: number } | null = null;
@@ -136,10 +142,10 @@ export function createPlayer(
     if (ghostOn) { machines.setGhost(null); ghostOn = false; }
     throwing.hide();
   }
-  function startBuild(d: MachineId, dr?: Dir): void { setMode('build'); def = d; turned = dr !== undefined; dir = dr ?? facing(yaw); }
+  function startBuild(d: MachineId, dr?: Dir): void { setMode('build'); def = d; buildOut.def = d; buildOut.moving = false; buildOut.reason = null; turned = dr !== undefined; dir = dr ?? facing(yaw); }
   function startMove(uid: number): void {
     const m = sim.state.machines.get(uid); if (!m) return;
-    startBuild(m.def, m.dir); moving = uid;
+    startBuild(m.def, m.dir); moving = uid; buildOut.moving = true;
   }
 
   const eye = new THREE.Vector3(), look = new THREE.Vector3(), hand = new THREE.Vector3(), aimAt = { x: 0, z: 0 };
@@ -327,7 +333,9 @@ export function createPlayer(
       else if (send({ type: 'move', uid: moving, x: c.x, y: c.y, dir })) { view.play('build'); setMode('walk'); return; }
       else deny();
     }
-    const valid = (moving === null ? can({ type: 'build', def, x: gx, y: gy, dir: gd }) : sim.canBuild(def, gx, gy, gd, moving).ok) || (line && def !== 'rope' && beltAt(gx, gy) !== undefined);
+    const r = moving === null ? sim.validate({ type: 'build', def, x: gx, y: gy, dir: gd }, sim.me) : sim.canBuild(def, gx, gy, gd, moving);
+    const valid = r.ok || (r.reason === 'blocked' && line && def !== 'rope' && beltAt(gx, gy) !== undefined);
+    buildOut.def = def; buildOut.moving = moving !== null; buildOut.reason = r.ok || valid ? null : r.reason;
     if (!ghostOn || ghost.def !== def || ghost.x !== gx || ghost.y !== gy || ghost.dir !== gd || ghost.valid !== valid) {
       ghost.def = def; ghost.x = gx; ghost.y = gy; ghost.dir = gd; ghost.valid = valid; ghostOn = true; machines.setGhost(ghost);
     }
@@ -388,7 +396,7 @@ export function createPlayer(
       body.x = c.x + s.x * out; body.z = c.z + s.y * out; body.y = base + top - 1.25 - 0.3 * Math.sin(k * Math.PI * 0.5);
       if (k >= 1) {
         const vy = 19, v = speedForRange(safeRange(body.x, body.z, s.x, s.y, 44), vy, top);
-        body.y = base + top; lift = -0.7; ride = null; launch(body, s.x * v, vy, s.y * v);
+        body.y = base + heightOf('peopleCannon') - 0.2; lift = -0.7; ride = null; // clear of the solid box launch(body, s.x * v, vy, s.y * v);
         audio.play('cannon', { x: body.x, y: body.y, z: body.z }); view.play('cheer'); dipV -= 5;
       }
     }
@@ -415,7 +423,7 @@ export function createPlayer(
       return;
     }
     const base = world.groundHeight(body.x, body.z);
-    if (isStuck(at, body.x, body.z, 0.15, body.y, base)) {
+    if (body.vy <= 0 && isStuck(at, body.x, body.z, 0.15, body.y, base)) {
       eject = nearestFree(at, 0.35, base, base, body.x, body.z, (x, z) => { const c = world.collide(x, z, 0.35); return Math.hypot(c.x - x, c.z - z) < 0.01; });
       if (eject) return;
     }
@@ -485,6 +493,8 @@ export function createPlayer(
     get stampRing() { return ringPublic; },
     get locked() { return input.locked; },
     get action() { return mode === 'walk' ? (ring ? 'operate' : action) : null; },
+    get build() { return mode === 'build' ? buildOut : null; },
+    get linkFrom() { return mode === 'link' ? linkFrom : null; },
     startBuild: (d) => startBuild(d),
     startMove,
     cancelMode: () => { if (mode !== 'walk') setMode('walk'); },
