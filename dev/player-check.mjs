@@ -1,4 +1,4 @@
-/** Drives dev/player.html with real keys and mouse. Usage: node dev/player-check.mjs <outDir> [query]; CHROME must be a full Chrome or Chromium: the headless shell has no pointer lock. */
+/** Drives dev/player.html with real keys and mouse. Usage: node dev/player-check.mjs <outDir> [query | app]; CHROME must be a full Chrome or Chromium: the headless shell has no pointer lock. */
 import { chromium } from 'playwright';
 const out = process.argv[2] ?? '.', query = process.argv[3] ?? '';
 const b = await chromium.launch({ executablePath: process.env.CHROME, ignoreDefaultArgs: ['--headless'], args: ['--headless=new', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] });
@@ -8,7 +8,10 @@ let fails = 0; const ok = (name, v, info = '') => { if (!v) fails++; console.log
 const ev = (f, a) => p.evaluate(f, a), wait = (ms) => p.waitForTimeout(ms), shot = (n) => p.screenshot({ path: `${out}/${n}.png` });
 process.on('unhandledRejection', async (e) => { console.log('aborted', e, errors.slice(0, 5)); await b.close(); process.exit(1); });
 p.on('response', (r) => { if (r.status() >= 400 && !r.url().includes('favicon')) errors.push(`${r.status()} ${r.url()}`); });
-await p.goto(`http://localhost:5183/dev/player.html${query}`); await p.waitForFunction(() => window.__dev, null, { timeout: 30000 });
+if (query === 'app') { // the assembled game instead of the test yard
+  await p.goto('http://localhost:5183/'); await p.waitForFunction(() => window.__game, null, { timeout: 30000 });
+  await p.evaluate(() => { const g = __game; window.__dev = { sim: g.sim, net: g.net, player: g.player, camera: g.ctx.camera }; g.ui.open('none'); });
+} else { await p.goto(`http://localhost:5183/dev/player.html${query}`); await p.waitForFunction(() => window.__dev, null, { timeout: 30000 }); }
 await wait(800);
 await p.mouse.click(640, 360); await wait(300);
 ok('pointer lock', await ev(() => __dev.player.locked));
@@ -50,6 +53,7 @@ const belts = () => ev(() => [...__dev.sim.state.machines.values()].filter((m) =
 await p.mouse.down(); await turn(-330, 0); await wait(60); await turn(0, -70); await p.mouse.up(); await wait(200); const bl = await belts(); await shot('12-belts');
 const step = [[0, -1], [1, 0], [0, 1], [-1, 0]]; const next = bl.filter((m) => bl.some((n) => n[0] === m[0] + step[m[2]][0] && n[1] === m[1] + step[m[2]][1])).length;
 ok('dragged belts form a chain', bl.length >= 3 && next === bl.length - 1, JSON.stringify(bl));
+ok('build info', await ev(() => __dev.player.build?.def === 'belt' && !__dev.player.build.moving && __dev.player.linkFrom === null));
 await p.keyboard.press('KeyQ'); await wait(50); ok('Q leaves build mode', (await ev(() => __dev.player.mode)) === 'walk');
 if (bl[0]) { await face(bl[0][0] * 2 + 1, bl[0][1] * 2 + 1, 0.3); await p.keyboard.press('KeyG'); await wait(60); await shot('13-demolish'); await p.mouse.down(); await wait(60); await p.mouse.up(); await wait(100); ok('demolish', (await belts()).length === bl.length - 1); await p.keyboard.press('KeyG'); }
 // Built on top of the player, then fun

@@ -11,7 +11,7 @@ import { heightOf } from '@/player/solids';
 import { MACHINES } from '@/content/machines';
 import { centerOf, footprint } from '@/shared/grid';
 import { FEEDER } from '@/shared/queuePath';
-import { mat, PAL, type RenderCtx } from '@/shared/render';
+import { mat, PAL, PLAYER_COLORS, type RenderCtx } from '@/shared/render';
 import { CELL, type AudioApi, type CrowdView, type MachineId, type MachinesView, type Settings, type Sim, type WorldView } from '@/shared/types';
 
 const q = new URLSearchParams(location.search), plain = q.has('plain');
@@ -73,7 +73,7 @@ const settings: Settings = { lang: 'en', quality: 'medium', master: 1, music: 1,
 player.setSettings(settings);
 const size = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
 const start = q.get('m') as MachineId | null; if (start && MACHINES[start]) player.startBuild(start);
-const who = q.get('name') ?? 'Clerk', color = Number(q.get('color') ?? 0);
+const who = q.get('name') ?? 'Clerk', color = PLAYER_COLORS[Number(q.get('color') ?? 0)] ?? PLAYER_COLORS[0];
 if (q.get('host')) await net.host(q.get('host')!, who, color); else if (q.get('join')) await net.join(q.get('url')!, q.get('join')!, who, color);
 let last = performance.now(), sendIn = 0;
 const frame = (now: number) => {

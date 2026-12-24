@@ -1,10 +1,19 @@
-/** Two real browser pages over the real relay. Usage: CHROME=... node dev/net-check.mjs <outDir> (relay on 8791, dev server on 5183) */
+/** Two real browser pages over the real relay. Usage: CHROME=... node dev/net-check.mjs <outDir> [app] (relay on 8791, dev server on 5183) */
 import { chromium } from 'playwright';
-const out = process.argv[2] ?? '.', relay = 'ws://localhost:8791', base = 'http://localhost:5183/dev/player.html';
+const out = process.argv[2] ?? '.', app = process.argv[3] === 'app', relay = 'ws://localhost:8791', base = 'http://localhost:5183/dev/player.html';
 const b = await chromium.launch({ executablePath: process.env.CHROME, ignoreDefaultArgs: ['--headless'], args: ['--headless=new', '--use-angle=metal', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-background-timer-throttling'] });
 let fails = 0; const errors = [], ok = (n, v, i = '') => { if (!v) fails++; console.log(v ? 'ok  ' : 'FAIL', n, i); };
 process.on('unhandledRejection', async (e) => { console.log('aborted', e, errors.slice(0, 4)); await b.close(); process.exit(1); });
-const open = async (query) => { const c = await b.newContext({ viewport: { width: 1280, height: 720 } }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(String(e))); await p.goto(`${base}?${query}`); await p.waitForFunction(() => window.__dev, null, { timeout: 30000 }); return p; };
+const open = async (query) => { const c = await b.newContext({ viewport: { width: 1280, height: 720 } }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(String(e))); 
+  if (!app) { await p.goto(`${base}?${query}`); await p.waitForFunction(() => window.__dev, null, { timeout: 30000 }); return p; }
+  await p.goto('http://localhost:5183/'); await p.waitForFunction(() => window.__game, null, { timeout: 30000 });
+  await p.evaluate(async (query) => {
+    const g = __game, q = new URLSearchParams(query), colors = [0x3f7fd0, 0xd0503f, 0x55a84a]; window.__dev = { sim: g.sim, net: g.net, player: g.player, camera: g.ctx.camera };
+    const color = colors[Number(q.get('color'))]; window.__own = g.net.ownSave().length;
+    if (q.get('host')) await g.net.host(q.get('host'), q.get('name'), color); else await g.net.join(q.get('url'), q.get('join'), q.get('name'), color);
+    g.ui.open('none');
+  }, query);
+  return p; };
 const h = await open(`host=${relay}&name=Ada&color=1`), room = await h.evaluate(() => __dev.net.room);
 const g = await open(`join=${room}&url=${relay}&name=Bob&color=2`); ok('joined', (await g.evaluate(() => __dev.net.status)) === 'joined', room);
 const id = await g.evaluate(() => __dev.sim.me); await h.waitForTimeout(500);

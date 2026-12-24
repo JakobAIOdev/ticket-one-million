@@ -1,6 +1,7 @@
 import * as THREE from 'three';
-import { PLAYER_COLORS, type RenderCtx } from '@/shared/render';
+import { type RenderCtx } from '@/shared/render';
 import type { AvatarsView, EmoteId, NetSession, PlayerId, PlayerState, Presence, WorldView } from '@/shared/types';
+import { playerHex } from '@/player/color';
 import { warmProps, type PropId } from '@/player/kit/props';
 import { HandRig, L, R } from '@/player/kit/rig';
 import { clamp, Spring } from '@/player/kit/spring';
@@ -38,7 +39,7 @@ class Avatar {
   private time: number; private blink = 2; private placed = false;
 
   constructor(readonly id: PlayerId, readonly color: number) {
-    const hex = PLAYER_COLORS[color]!, look = lookFor(id, hex);
+    const hex = color, look = lookFor(id, hex);
     this.time = (id.charCodeAt(id.length - 1) % 17) * 0.7;
     this.body = createBody(look);
     this.body.mesh.rotation.y = Math.PI;
@@ -150,7 +151,7 @@ class Avatar {
     this.stack.update(dt, ax, az);
 
     // ---- name plate and pop
-    if (s) this.tag.set(s.name, PLAYER_COLORS[this.color]!);
+    if (s) this.tag.set(s.name, this.color);
     this.tag.sprite.position.y = Math.max(1.98, carrying ? 0.63 + this.stack.height + 0.3 : 0) + bob + hop;
     const tagY = y + this.tag.sprite.position.y;
     this.tag.update(Math.hypot(cam.x - q.x, cam.y - tagY, cam.z - q.z));
@@ -173,7 +174,7 @@ export function createAvatars(ctx: RenderCtx, net: NetSession, world: WorldView)
   const cam = new THREE.Vector3();
   let now = 0;
 
-  const colorOf = (s: PlayerState): number => (Number.isInteger(s.color) && s.color >= 0 && s.color < PLAYER_COLORS.length ? s.color : 0);
+  const colorOf = (s: PlayerState): number => playerHex(s.color);
   const active = (id: PlayerId): Avatar | null => { const a = avatars.get(id); return a && !a.leaving ? a : null; };
   const off = [
     net.sim.on('stamped', (e) => active(e.player)?.react(e.grade === 'perfect' ? 'stampPerfect' : e.grade === 'ok' ? 'stampOk' : 'stampMiss')),

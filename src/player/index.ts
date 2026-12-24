@@ -396,7 +396,7 @@ export function createPlayer(
       body.x = c.x + s.x * out; body.z = c.z + s.y * out; body.y = base + top - 1.25 - 0.3 * Math.sin(k * Math.PI * 0.5);
       if (k >= 1) {
         const vy = 19, v = speedForRange(safeRange(body.x, body.z, s.x, s.y, 44), vy, top);
-        body.y = base + heightOf('peopleCannon') - 0.2; lift = -0.7; ride = null; // clear of the solid box launch(body, s.x * v, vy, s.y * v);
+        body.y = base + heightOf('peopleCannon') - 0.2; lift = -0.7; ride = null; launch(body, s.x * v, vy, s.y * v);
         audio.play('cannon', { x: body.x, y: body.y, z: body.z }); view.play('cheer'); dipV -= 5;
       }
     }
