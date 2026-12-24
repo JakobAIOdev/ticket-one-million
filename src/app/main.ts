@@ -77,7 +77,7 @@ function start(): void {
   let last = performance.now(), sinceSave = 0, title = 0;
   const frame = (now: number): void => {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
-    const alpha = net.advance(dt);
+    const alpha = net.advance(playing || net.status !== 'offline' ? dt : 0); // time stands still behind the first title screen
     player.update(dt, alpha);
     if (!playing) {
       title += settings.reducedMotion ? 0 : dt;
