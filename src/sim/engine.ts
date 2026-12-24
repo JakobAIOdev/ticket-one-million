@@ -18,7 +18,7 @@ import { deserialize, hashState, serialize } from './save';
 import type { Job, PlayerClock, SimState } from './state';
 import {
   BELT_GAP, BELT_SPEED, CANNON_SALVO, COPY_MIN, EVENT_BASE, EVENT_CHAPTER, EVENT_SECONDS, EVENT_TIME, FEE, ENDING_TICKS, FINALE_POS, HAND_OVER_TICKS,
-  INSPECTOR_PERMITS, INTERN_SPEED, caseCover, flowDistance, LEVEL_COST, LEVEL_POWER, SHIFT_START_MONEY, LEVEL_SPEED, MAX_LEVEL, SHOVE_SECONDS,
+  INSPECTOR_PERMITS, AUTO_SPEED, INTERN_SPEED, caseCover, COMBO_MAX, COMBO_STEP, flowDistance, LEVEL_COST, LEVEL_POWER, SHIFT_START_MONEY, LEVEL_SPEED, MAX_LEVEL, SHOVE_SECONDS,
 } from './tuning';
 
 const DT = SIM_DT;
@@ -35,6 +35,7 @@ const REFINES: Partial<Record<MachineId, [Refinement, 'laminateValue' | 'bindVal
 const SPEED_STAT = { paper: 'speedPaper', print: 'speedPrint', stamp: 'speedStamp', refine: 'speedRefine' } as const;
 const AUTO = { wasteBin: 'autoBin', handPress: 'autoPress', stampDesk: 'autoDesk' } as const;
 const POLITE: ReadonlySet<MachineId> = new Set(['rope', 'walkway']);
+const HAND_TOOLS: ReadonlySet<MachineId> = new Set(['wasteBin', 'handPress', 'stampDesk', 'foldingTable']);
 /** Seconds without work before a machine shows what it lacks. */
 const PATIENCE = 1;
 const EVENT_IDS = Object.keys(EVENT_CHAPTER) as EventId[];
@@ -94,7 +95,7 @@ export class Engine implements Sim {
     const d = MACHINES[id]; let n = 0, c = d.baseCost;
     for (const m of this.state.machines.values()) if (m.def === id) { n++; c *= d.costGrowth; }
     // The first of each hand tool is always free: nobody can end up without a way to work.
-    if (n === 0 && d.chapter === 1) return 0;
+    if (n === 0 && HAND_TOOLS.has(id)) return 0;
     return Math.max(1, Math.round(c * this.mods.costMult));
   }
   levelCost(uid: number): number {
@@ -307,9 +308,12 @@ export class Engine implements Sim {
     const n = this.node(uid), max = this.amount(amount); if (!n || !max) return fail('invalid');
     if (!p.carry.length) return fail('empty');
     const fits = p.carry.filter((i) => this.accepts(n, i)).length; if (!fits) return fail('invalid');
-    const k = Math.min(fits, max, Math.max(0, this.room(n))); if (!k) return fail('full');
+    // Form 27B jumps the queue at any press, however full interns have packed it.
+    const vip = n.def.category === 'print' ? p.carry.findIndex((i) => i.id === this.state.form27) : -1, first = vip >= 0 ? 1 : 0;
+    const k = first + Math.min(fits - first, max - first, Math.max(0, this.room(n) - first)); if (!k) return fail('full');
     if (dry) return { ok: true, count: k };
-    for (let i = p.carry.length - 1, left = k; i >= 0 && left > 0; i--) if (this.accepts(n, p.carry[i]!)) { this.insert(n, p.carry.splice(i, 1)[0]!, opposite(n.m.dir), 0); left--; }
+    if (first) n.m.input.unshift(p.carry.splice(vip, 1)[0]!);
+    for (let i = p.carry.length - 1, left = k - first; i >= 0 && left > 0; i--) if (this.accepts(n, p.carry[i]!)) { const it = p.carry.splice(i, 1)[0]!; this.touch(it); this.insert(n, it, opposite(n.m.dir), 0); left--; }
     this.state.tally.put += k; this.emit('carry', { player: p.id, reason: 'put' }); return { ok: true, count: k };
   }
   private operate(uid: number, grade: StampGrade, p: PlayerState, clock: PlayerClock, dry: boolean): CommandResult {
@@ -323,7 +327,8 @@ export class Engine implements Sim {
       this.count(id); this.emit('changed', { uid }); return OK;
     }
     if (n.def.consumes && !m.input.length) return fail('empty');
-    const space = this.outCap(n) - m.output.length; if (space <= 0) return fail('full');
+    const vip = m.input[0]?.id === s.form27 && s.form27 !== null ? 1 : 0; // Form 27B also comes out when the tray is full
+    const space = Math.max(vip, this.outCap(n) - m.output.length); if (space <= 0) return fail('full');
     const k = id === 'stampDesk' && grade === 'miss' ? 0 : Math.min(space, m.level + mods.handBatch, n.def.consumes ? m.input.length : space);
     if (dry) return { ok: true, count: k };
     clock.op = s.tick + Math.max(2, Math.floor((n.def.cycle / mods.stampSpeed) * 0.6 / DT));
@@ -331,15 +336,18 @@ export class Engine implements Sim {
     if (id === 'stampDesk') {
       s.stats.stamped++; factor = mods.handValue;
       if (grade === 'perfect') {
-        factor *= mods.perfectBonus; s.stats.perfect++; s.tally.combo++; if (s.tally.combo > s.tally.bestCombo) s.tally.bestCombo = s.tally.combo;
+        factor *= mods.perfectBonus * (1 + COMBO_STEP * Math.min(COMBO_MAX, s.tally.combo)); s.stats.perfect++; s.tally.combo++; if (s.tally.combo > s.tally.bestCombo) s.tally.bestCombo = s.tally.combo;
         if (mods.perfectBoost > 0) s.buffs.metronome = 8;
       } else s.tally.combo = 0;
       this.emit('stamped', { uid, grade, player: p.id });
       if (grade === 'miss') return { ok: true, count: k };
     }
-    for (let i = 0; i < k; i++) this.make(n, factor);
+    const had = m.output.length; for (let i = 0; i < k; i++) this.make(n, factor);
+    for (let i = had; i < m.output.length; i++) this.touch(m.output[i]!);
     this.count(id); n.x.starve = 0; return { ok: true, count: k };
   }
+  /** Remembers goods that went through somebody's hands, until the first form gets by without. */
+  private touch(it: Item): void { const s = this.state; if (s.tally.handsFree > 0 || s.touched.includes(it.id)) return; s.touched.push(it.id); if (s.touched.length > 3000) s.touched.shift(); }
   private count(id: MachineId): void { const o = this.state.tally.operated; o[id] = (o[id] ?? 0) + 1; }
 
   // ---------- goods ----------
@@ -389,7 +397,7 @@ export class Engine implements Sim {
         if (is27) this.setFinale('stamp27B');
         else {
           const luck = mods.goldenChance + (s.buffs.gold > 0 ? 0.1 : 0); if (luck > 0 && this.rand() < luck) this.gild(it);
-          if (mods.doublePrint > 0 && this.rand() < mods.doublePrint) m.output.push(this.newItem('form', it.value, false));
+          if (mods.doublePrint > 0 && this.rand() < mods.doublePrint) { const twin = this.newItem('form', it.value, false); m.output.push(twin); if (s.touched.includes(it.id)) this.touch(twin); }
         }
       } else if (def.category === 'stamp') it.value *= factor;
       else if (m.def === 'copier') {
@@ -440,6 +448,7 @@ export class Engine implements Sim {
     // Counters first and in rotation, so that scarce people are shared fairly.
     const counters = this.lay.counters; let need = 0;
     for (let i = 0; i < counters.length; i++) { const n = counters[(i + s.tick) % counters.length]!; if (!this.jammed(n)) need += this.stepCounter(n); }
+    if (s.crowd > flow) need = Math.min(need, flow); // people stand ready, so flow is not what the counters lack
     const order = this.lay.order;
     for (let i = 0; i < order.length; i++) { const n = order[i]!; if (n.role !== 'counter' && !this.jammed(n)) this.stepNode(n); }
     const pace = INTERN_SPEED * mods.internSpeed * now.cheer * now.lunch;
@@ -477,7 +486,7 @@ export class Engine implements Sim {
       case 'belt': this.stepBelt(n, Math.min(0.9, BELT_SPEED[m.def as keyof typeof BELT_SPEED] * LEVEL_SPEED[m.level - 1]! * mods.beltSpeed * DT)); break;
       case 'maker': {
         let v = base * mods[SPEED_STAT[n.def.category as keyof typeof SPEED_STAT]];
-        if (n.def.manual) v *= mods[AUTO[m.def as keyof typeof AUTO]] > 0 ? (mods.internManual > 0 && this.state.interns.length > 0 ? 1 : 0.5) : 0;
+        if (n.def.manual) v *= mods[AUTO[m.def as keyof typeof AUTO]] > 0 ? (mods.internManual > 0 && this.state.interns.length > 0 ? 1 : AUTO_SPEED) : 0;
         this.stepMaker(n, v); this.unload(n); break;
       }
       case 'loft': this.cycle(n, base, () => m.input.length > 0, () => this.consume(n, mods.pigeonValue, false)); break;
@@ -532,6 +541,7 @@ export class Engine implements Sim {
   private consume(n: Node, factor: number, queue: boolean): void {
     const it = n.m.input.shift()!, s = this.state; s.tally.consumed++;
     const value = it.value * (it.kind === 'stamped' ? 1 : this.mods.acceptUnstamped), people = value * this.covers() * factor;
+    if (queue && s.tally.handsFree === 0) { const i = s.touched.indexOf(it.id); if (i >= 0) s.touched.splice(i, 1); else { s.tally.handsFree++; s.touched = []; } }
     if (queue) { s.crowd -= people; s.avgValue += (value - s.avgValue) * 0.02; }
     this.serve(n.m.uid, n.m.def, people, it.golden);
   }
@@ -550,12 +560,13 @@ export class Engine implements Sim {
       if (i > 0) { const t = Math.min(it.t + v, b[i - 1]!.t - BELT_GAP); if (t > it.t) it.t = t; i++; continue; }
       const t = it.t + v; if (t < 1) { it.t = t; i++; continue; }
       let gone = false;
-      if (!split) { const o = outs[0]; gone = !!o && this.pass(it.item, o, t - 1); }
+      let to: Node | undefined;
+      if (!split) { const o = outs[0]; gone = !!o && this.pass(it.item, o, t - 1); to = o?.node; }
       else for (let k = 0; k < outs.length && !gone; k++) {
         const j = (n.x.rr + k) % outs.length, o = outs[j];
-        if (o && this.pass(it.item, o, t - 1)) { gone = true; n.x.rr = (j + 1) % outs.length; }
+        if (o && this.pass(it.item, o, t - 1)) { gone = true; to = o.node; n.x.rr = (j + 1) % outs.length; }
       }
-      if (gone) b.shift(); else { it.t = 1; i++; }
+      if (gone) { b.shift(); if (to && to.role !== 'belt') this.state.tally.belted++; } else { it.t = 1; i++; }
     }
     m.status = !b.length ? 'idle' : b.length >= 4 && b[0]!.t >= 1 ? 'outputBlocked' : 'ok';
   }

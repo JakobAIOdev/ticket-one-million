@@ -7,7 +7,7 @@ import { UPGRADES } from '@/content/upgrades';
 import { MACHINE_IDS, type EventId, type MachineId } from '@/shared/types';
 import { createSim, LEVEL_SPEED } from '@/sim';
 import { computeMods } from '@/sim/mods';
-import { COPY_MIN, EVENT_CHAPTER, EVENT_TIME, LEVEL_COST, SHOVE_SECONDS } from '@/sim/tuning';
+import { caseCover, COPY_MIN, EVENT_CHAPTER, EVENT_TIME, LEVEL_COST, SHOVE_SECONDS } from '@/sim/tuning';
 import { carry, checkInvariants, checkPromises, goods, ok, run, sandbox, st } from './sim-kit';
 
 type Box = ReturnType<typeof sandbox>;
@@ -86,13 +86,19 @@ describe('goods', () => {
     for (const open of [false, true]) {
       const { sim, s, build } = withUpgrades(3, open ? { openDoors: 1 } : {}), uid = build('counter', 0, 0); s.players.get('local')!.carry = goods(s, 1, 'form');
       const r = sim.dispatch({ type: 'put', uid, max: 1 }); expect(r).toEqual(open ? { ok: true, count: 1 } : { ok: false, reason: 'invalid' });
-      run(sim, 5); const mods = computeMods(s); expect(s.stats.served).toBeCloseTo(open ? mods.acceptUnstamped * mods.peoplePerForm * COUNTER_COVER.counter! : 0);
+      run(sim, 5); const mods = computeMods(s); expect(s.stats.served).toBeCloseTo(open ? mods.acceptUnstamped * mods.peoplePerForm * COUNTER_COVER.counter! * caseCover(3, s.remaining) : 0);
     }
   });
   test('bigger counters get more people out of the same form', () => {
     const served = (def: MachineId) => { const { sim, s, build } = sandbox(5), uid = build(def, 0, 0); build('fileFurnace', -20, 0); s.players.get('local')!.carry = goods(s, 1); ok(sim, { type: 'put', uid, max: 1 }); run(sim, 3); return s.stats.served; };
     const table = served('foldingTable'); expect(table).toBeGreaterThan(0);
     for (const def of ['counter', 'doubleCounter', 'driveIn', 'megaCounter'] as const) expect(served(def) / table, def).toBeCloseTo(COUNTER_COVER[def]!, 2);
+  });
+  test('flow counts as short only when nobody is left to step up', () => {
+    for (const empty of [false, true]) {
+      const { sim, s, build, at } = sandbox(5), uid = build('counter', 0, 0); at(uid).level = 5; s.upgrades = { friendlyFace: 4, smallPrint: 5 }; ok(sim, { type: 'move', uid, x: 0, y: 1, dir: 0 });
+      at(uid).input = goods(s, 60); if (empty) s.crowd = -50; else s.crowd = 1000; run(sim, 4); expect(s.rates.flowDemand > s.rates.flowSupply).toBe(empty);
+    }
   });
   test('interns bring to a shelf or tube only what the machine at its end can use', () => {
     const { sim, s, build, at } = sandbox(5); build('fileFurnace', -20, 0); build('internOffice', 6, 4);
@@ -229,8 +235,36 @@ test('objectives already met are skipped, each step waits only for its own goal'
   for (let i = 0; i < 5; i++) place('rope');
   while (hub.length < 4) place('tubeMail'); for (const uid of hub.slice(1)) ok(sim, { type: 'link', uid, to: hub[0]! });
   for (const u of UPGRADES) s.upgrades[u.id] = u.maxLevel;
-  Object.assign(s.stats, { served: 999_999, thrown: 1e6, perfect: 1e6 }); s.tally.levelUps = 1e6; s.tally.copies = 1e6; s.tally.cannonShots = 1e6; s.tally.tubeSends = 1e6;
+  Object.assign(s.stats, { served: 999_999, thrown: 1e6, perfect: 1e6 }); s.tally.belted = s.tally.handsFree = 1e6; s.tally.levelUps = 1e6; s.tally.copies = 1e6; s.tally.cannonShots = 1e6; s.tally.tubeSends = 1e6;
   for (const id of MACHINE_IDS) s.tally.operated[id] = 1e6; s.tally.servedBy = { foldingTable: 1e6 }; s.tally.refined = { laminated: 1e6, bound: 1e6, sealed: 1e6 };
   expect(sim.load(sim.save())).toBe(true); const t = st(sim), before = t.money; t.mood = 100; run(sim, 2); t.mood = 100; run(sim, 1);
   expect(OBJECTIVES[t.objectiveIndex]?.id).toBe('chapter6'); expect(t.money - before).toBeLessThan(OBJECTIVES.reduce((n, o) => n + o.reward, 0)); // only the announced goal pays
+});
+
+describe('the first line', () => {
+  /** Tree, press, desk and table in a row, joined by belts, hand tools working alone. */
+  const line = (autoDesk: number) => {
+    const a = sandbox(1); a.s.upgrades = { autoBin: 1, autoPress: 1, autoDesk };
+    a.build('paperTree', 0, 16); a.build('belt', 0, 15); a.build('handPress', 0, 14); a.build('belt', 0, 13); const desk = a.build('stampDesk', 0, 12); a.build('belt', 0, 11); a.build('foldingTable', 0, 10);
+    return { ...a, desk };
+  };
+  test('belts that lead nowhere do not count, deliveries do', () => {
+    const { sim, s, build } = sandbox(1); build('paperTree', 0, 16); for (let y = 15; y > 10; y--) build('belt', 0, y);
+    run(sim, 40); expect(s.tally.belted).toBe(0); build('handPress', 0, 10); run(sim, 10); expect(s.tally.belted).toBeGreaterThan(0);
+  });
+  test('a form nobody touched is celebrated once, a stamped-by-hand one is not', () => {
+    const hand = line(0); for (let i = 0; i < 90; i++) { run(hand.sim, 1); hand.sim.dispatch({ type: 'operate', uid: hand.desk, grade: 'ok' }); }
+    expect(hand.s.stats.served).toBeGreaterThan(5); expect(hand.s.tally.handsFree).toBe(0); expect(hand.s.achievements).not.toContain('handsFree'); expect(hand.s.touched.length).toBeLessThan(40);
+    const auto = line(1), won: string[] = []; auto.sim.on('achievement', (e) => won.push(e.id)); run(auto.sim, 90);
+    expect(auto.s.tally.handsFree).toBe(1); expect(auto.s.touched).toEqual([]); expect(won.filter((id) => id === 'handsFree')).toHaveLength(1); checkInvariants(auto.s);
+  });
+  test('perfect stamps in a row are worth more and more, up to ten', () => {
+    const { sim, s, build, at } = sandbox(1), desk = build('stampDesk', 0, 12), worth: number[] = [];
+    for (let i = 0; i < 13; i++) { at(desk).input = goods(s, 1, 'form'); at(desk).output = []; ok(sim, { type: 'operate', uid: desk, grade: 'perfect' }); worth.push(at(desk).output[0]!.value); run(sim, 2); }
+    expect(worth[1]! / worth[0]!).toBeCloseTo(1.05); expect(worth[5]! / worth[0]!).toBeCloseTo(1.25); expect(worth[12]).toBeCloseTo(worth[10]!);
+  });
+  test('saves from before these counters still load', () => {
+    const a = line(1); run(a.sim, 5); const o = JSON.parse(a.sim.save()), t = (o.state ?? o); delete t.touched; delete t.tally.belted; delete t.tally.handsFree;
+    expect(createSim(3).load(JSON.stringify(o))).toBe(true);
+  });
 });

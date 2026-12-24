@@ -3,7 +3,7 @@ import { table } from './build';
 /** Numbers here mirror `effects` in upgrades.ts, permits.ts and the checks in achievements.ts. */
 export const upgrades = table('upgrade', ['name', 'desc'], {
   // hands
-  pockets: ['Deeper Pockets', '+2 carrying capacity per level. The lining gave up long ago.'],
+  pockets: ['Deeper Pockets', '+3 carrying capacity per level. The lining gave up long ago.'],
   sneakers: ['Sensible Sneakers', '+10% walking speed per level.'],
   wristwork: ['Wristwork', '+25% stamping speed per level. Tennis was never this useful.'],
   doubleStamp: ['Ambidextrous Filing', 'Handles +1 item per manual action per level.'],
@@ -37,8 +37,8 @@ export const upgrades = table('upgrade', ['name', 'desc'], {
   selfRepair: ['Have You Tried Again', 'Jammed machines clear themselves after a moment.'],
   overclock: ['Red Zone', 'All machines run 25% faster, but use 50% more power.'],
   // forms
-  smallPrint: ['Smaller Print', 'Each form covers 15% more people per level. Bring glasses.'],
-  familyForm: ['Family Form', 'Each form covers 15% more people per level. Aunts included.'],
+  smallPrint: ['Smaller Print', 'Each form covers 25% more people per level. Bring glasses.'],
+  familyForm: ['Family Form', 'Each form covers 25% more people per level. Aunts included.'],
   groupForm: ['Group Form', 'Each form covers 10% more people per level. One of them has to hold the pen.'],
   doublePrint: ['Printed Twice', '+10% chance per level that printing yields two forms.'],
   goldRush: ['Gold Rush', '+1% chance per level that a form comes out golden.'],
@@ -109,6 +109,7 @@ export const permits = table('permit', ['name', 'desc'], {
 export const achievements = table('achievement', ['name', 'desc'], {
   firstServed: ['One Down', 'Serve your first person.'],
   hundredServed: ['A Dent, Technically', 'Serve 100 people.'],
+  handsFree: ['Look, No Hands', 'Serve someone with a form that nobody touched. It works without you. Try not to take it personally.'],
   tenThousand: ['Word Gets Around', 'Serve 10,000 people.'],
   hundredThousand: ['A Medium-Sized City', 'Serve 100,000 people.'],
   halfTime: ['Half Time', 'Serve 500,000 people. Oranges are in the break room.'],

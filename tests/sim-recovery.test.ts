@@ -66,6 +66,13 @@ describe('Form 27B', () => {
     const press = build('handPress', 0, 8); build('stampDesk', 2, 8); return { sim, s, build, press };
   };
   type Act = ReturnType<typeof third>;
+  test('a press packed full by interns still takes it first and prints it', () => {
+    const a = third(), { sim, s } = a, m = s.machines.get(a.press)!;
+    m.input = goods(s, 40, 'paper'); m.output = goods(s, 40, 'form'); const n = m.input.length;
+    ok(sim, { type: 'finaleAction' }); ok(sim, { type: 'put', uid: a.press, max: 99 });
+    expect(m.input[0]!.id).toBe(s.form27); expect(m.input).toHaveLength(n + 1);
+    ok(sim, { type: 'operate', uid: a.press, grade: 'ok' }); expect(s.finale).toBe('stamp27B');
+  });
   const fetch = ({ sim, s }: Act, who = 'local') => { ok(sim, { type: 'finaleAction' }, who); expect(carry(sim, who).some((i) => i.id === s.form27)).toBe(true); };
   const print = (a: Act, who = 'local') => { fetch(a, who); ok(a.sim, { type: 'put', uid: a.press, max: 99 }, who); run(a.sim, 2); ok(a.sim, { type: 'operate', uid: a.press, grade: 'ok' }, who); expect(a.s.finale).toBe('stamp27B'); };
   const printed = (a: Act, who = 'local') => { print(a, who); ok(a.sim, { type: 'take', uid: a.press, max: 99 }, who); };

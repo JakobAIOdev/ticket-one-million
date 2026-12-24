@@ -26,6 +26,10 @@ export interface Tally {
   put: number; taken: number; given: number; moved: number; levelUps: number; demolished: number;
   refined: Record<Refinement, number>; copies: number; golden: number;
   events: Partial<Record<ActiveEvent['id'], number>>; eventsWon: number;
+  /** Goods that reached a machine by belt. */
+  belted: number;
+  /** Forms served that no hand ever touched. */
+  handsFree: number;
   hauled: number; cannonShots: number; tubeSends: number;
   /** Perfect stamps in a row, current and best. */
   combo: number; bestCombo: number;
@@ -52,6 +56,8 @@ export interface SimState extends GameState {
   tally: Tally;
   /** Item id of the golden 27B, null when none exists. */
   form27: number | null;
+  /** Items that went through somebody's hands; only kept until the first form gets by without. */
+  touched: number[];
   /** Ticks spent in the current finale phase. */
   finaleTicks: number;
   /** Served and earned since the last rate update; commands between ticks count too. */

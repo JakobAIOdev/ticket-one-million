@@ -58,6 +58,9 @@ export function deserialize(json: string, fresh: SimState): SimState | null {
       if (!Array.isArray(o[k]) || !(o[k] as unknown[]).every((e) => Array.isArray(e) && e.length === 2)) return null;
       o[k] = new Map(o[k] as [number, unknown][]);
     }
+    // fields that came later: older saves simply start counting now
+    o.touched ??= [];
+    if (o.tally && typeof o.tally === 'object') { const t = o.tally as Record<string, unknown>; t.belted ??= 0; t.handsFree ??= 0; }
     if (!sameShape(o, fresh as unknown as Record<string, unknown>, true)) return null;
     const s = o as unknown as SimState;
     return goodNumbers(s) && goodFactory(s) && goodPeople(s) && goodItems(s) ? s : null;
@@ -72,6 +75,7 @@ function goodNumbers(s: SimState): boolean {
   const { operated, servedBy, refined, events, ...plain } = s.tally;
   if (![s.stats, s.rates, s.buffs, operated, servedBy, refined, events, plain].every(counts)) return false;
   if (!(['laminated', 'bound', 'sealed'] as const).every((r) => count(refined[r]))) return false;
+  if (s.touched.length > 5000 || !s.touched.every(int)) return false;
   if (!texts(s.ownedPermits) || !texts(s.achievements)) return false;
   for (const id in s.upgrades) {
     if (!int(s.upgrades[id]) || s.upgrades[id]! < 0) return false;

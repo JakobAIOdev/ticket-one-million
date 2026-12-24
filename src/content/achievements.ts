@@ -11,6 +11,7 @@ const online = (s: SimState) => { let n = 0; for (const p of s.players.values())
 export const ACHIEVEMENTS: readonly AchievementData[] = [
   a('firstServed', 'ticket', MONEY, (s) => s.stats.served >= 1),
   a('hundredServed', 'ticket', MONEY, (s) => s.stats.served >= 100),
+  a('handsFree', 'gear', [['speedAll', 'mul', 1.05]], (s) => s.tally.handsFree >= 1),
   a('tenThousand', 'crowd', MONEY, (s) => s.stats.served >= 10_000),
   a('hundredThousand', 'crowd', MONEY, (s) => s.stats.served >= 100_000),
   a('halfTime', 'trophy', MONEY, (s) => s.stats.served >= 500_000),

@@ -10,7 +10,7 @@ import { PERMITS } from '../src/content/permits';
 import { centerOf } from '../src/shared/grid';
 import { MACHINE_IDS, SIM_DT, ZONES, type Dir, type Command, type CommandResult, type MachineId, type Sim } from '../src/shared/types';
 import { createSim, FINALE_POS, type SimState } from '../src/sim';
-import { CASE_COVER, caseCover } from '../src/sim/tuning';
+import { CASE_COVER, caseCover, FLOW_DISTANCE } from '../src/sim/tuning';
 import { computeMods } from '../src/sim/mods';
 import { estimate, type Estimate, type LinePlan, type Part, type World } from './balance-model';
 
@@ -60,7 +60,7 @@ export function play(seed: number, players = 1, limitHours = 6, onSave?: (name: 
   /** People per second one pair of hands manages with the four hand tools. */
   const handRate = (m: ReturnType<typeof computeMods>): number => {
     const lvl = (d: MachineId) => (find(d)?.level ?? 1) + m.handBatch, b = Math.min(m.carryMax, 8 * m.buffer), ops = (c: number, d: MachineId) => (Math.ceil(b / lvl(d)) * c) / m.stampSpeed;
-    const time = 26 / m.walkSpeed + 3 + (m.autoBin ? 0 : ops(2, 'wasteBin')) + (m.autoPress ? 0 : ops(1.5, 'handPress')) + ops(1.2, 'stampDesk');
+    const time = 26 / m.walkSpeed + 3 + (m.autoBin || find('paperTree') ? 0 : ops(2, 'wasteBin')) + (m.autoPress ? 0 : ops(1.5, 'handPress')) + ops(1.2, 'stampDesk');
     return (b / time) * m.handValue * (0.4 + 0.55 * m.perfectBonus) * m.peoplePerForm * caseCover(s().chapter, s().remaining);
   };
 
@@ -95,7 +95,7 @@ export function play(seed: number, players = 1, limitHours = 6, onSave?: (name: 
       if (n === 3 && d.inputs.length) { y--; routing.push({ def: 'splitter', dx: 0, dy: y, dir: 0 }); for (let i = 1; i <= d.w; i++) { lay(belt, -i, i === d.w ? 0 : 3); lay(belt, i, i === d.w ? 0 : 1); } }
       y -= d.h; for (const c of cols) { parts.push({ def, dx: c - port, dy: y, dir: 0 }); l = Math.max(l, port - c); rr = Math.max(rr, c + d.w - port); }
       if (n === 3) { y--; routing.push({ def: 'merger', dx: 0, dy: y, dir: 0 }); for (let i = 1; i <= d.w; i++) { lay(belt, -i, 1); lay(belt, i, 3); } }
-      const gap = d.category === 'paper' || d.category === 'print' ? 1 : d.category === 'stamp' ? 6 - stages.filter((p) => REFINERS.includes(p.def)).length * 2 : 0;
+      const gap = d.category === 'paper' || d.category === 'print' ? 1 : d.id === 'stampDesk' ? 1 : d.category === 'stamp' ? 6 - stages.filter((p) => REFINERS.includes(p.def)).length * 2 : 0;
       for (let i = 0; i < gap; i++) { y--; lay(belt, 0); if (d.category === 'stamp') slot.push(y); if (d.category === 'print') copy = y; }
     }
     return { parts, belts, routing, slot, copy, h: -y, l, r: Math.max(rr, 2) };
@@ -206,7 +206,7 @@ export function play(seed: number, players = 1, limitHours = 6, onSave?: (name: 
       const mods = computeMods({ ...s(), upgrades: { ...s().upgrades, [u.id]: lv + 1 } }), cost = sim.upgradeCost(u.id);
       add(`up:${u.id}`, cost, estimate({ ...w, mods, hand: handWork > 0 ? handShare() * handRate(mods) : 0 }), function* () {
         yield* read(u.id); yield HUMAN.menu * (0.6 + rnd() * 0.8); if (sim.dispatch({ type: 'buyUpgrade', id: u.id }).ok) { pay(`up:${u.id}`, cost); buys.push(s().time); log('UP', u.id, lv + 1, cost); }
-      }, 1, u.id === 'directMail' && now.flow < now.goods * 1.2 ? 0.06 : lv === 0 ? 0.01 : 0.003); // curiosity also buys what the estimate cannot see
+      }, 1, s().objective?.id === 'selfWork' && (u.id === 'autoPress' || u.id === 'autoDesk') ? 0.3 : u.id === 'directMail' && now.flow < now.goods * 1.2 ? 0.06 : lv === 0 ? 0.01 : 0.003); // curiosity also buys what the estimate cannot see
     }
     // hand tools
     if (handWork > 0 && chapter <= 2) for (const def of ['wasteBin', 'handPress', 'stampDesk'] as const) {
@@ -214,7 +214,14 @@ export function play(seed: number, players = 1, limitHours = 6, onSave?: (name: 
       m.level++; const hand = handShare() * handRate(w.mods); m.level = before;
       add(`lv:${m.uid}`, cost, estimate({ ...w, hand }), function* (a) { yield* walkTo(a, m.uid); if (cmd(a, { type: 'levelUp', uid: m.uid }).ok) { pay(`lv:${def}`, cost); buys.push(s().time); log('LEVEL', def, before + 1); } yield HUMAN.level; });
     }
-    if (chapter < 2) return out;
+    // the first line: a tree feeding hand tools that have learned to work alone
+    const first: Stage[] = (['paperTree', 'handPress', 'stampDesk', 'foldingTable'] as const).map((def) => ({ def, n: 1 }));
+    if (chapter === 1) {
+      const tp = template(first), at = lineSpot(tp);
+      if (at && !lines.length && w.mods.autoPress && w.mods.autoDesk) add('line', first.reduce((n, q) => n + sim.costOf(q.def), 15), estimate({ ...w, lines: [inherit(first)] }), (a) => buildLine(a, first, tp, at), 1, 0.6);
+      else if (!find('paperTree') && now.people > 0) add('aux:paperTree', sim.costOf('paperTree'), now, function* (a) { yield* place(a, 'paperTree', -6, 12); log('AUX paperTree'); }, 1, 0.25);
+      return out;
+    }
     // whole lines
     const have = (c: string) => MACHINE_IDS.filter((id) => MACHINES[id].category === c && MACHINES[id].chapter <= chapter && !MACHINES[id].manual);
     const top = <T,>(v: T[]) => v.slice(-2);
@@ -318,8 +325,9 @@ export function play(seed: number, players = 1, limitHours = 6, onSave?: (name: 
     };
     const carry = () => s().players.get(a.id)!.carry, max = s().player.carryMax;
     if (carry().some((i) => i.kind !== 'paper')) cmd(a, { type: 'dropCarry' });
-    yield* walkTo(a, tool('wasteBin').uid);
-    for (let i = 0; i < 30 && carry().length < max; i++) { cmd(a, { type: 'take', uid: tool('wasteBin').uid, max: 99 }); if (carry().length < max) yield* op('wasteBin', 2); }
+    const tree = find('paperTree'); if (tree && tree.output.length >= Math.min(8, max)) { yield* walkTo(a, tree.uid); cmd(a, { type: 'take', uid: tree.uid, max: 99 }); }
+    if (carry().length < Math.min(8, max)) yield* walkTo(a, tool('wasteBin').uid);
+    for (let i = 0; i < 30 && carry().length < Math.min(8, max) && carry().length < max; i++) { cmd(a, { type: 'take', uid: tool('wasteBin').uid, max: 99 }); if (carry().length < max) yield* op('wasteBin', 2); }
     yield 0.4; yield* walkTo(a, tool('handPress').uid); cmd(a, { type: 'put', uid: tool('handPress').uid, max: 99 }); yield 0.4;
     for (let i = 0; i < 30 && tool('handPress').input.length; i++) if (!(yield* op('handPress', 1.5))) break;
     cmd(a, { type: 'take', uid: tool('handPress').uid, max: 99 }); yield 0.4;
@@ -381,7 +389,7 @@ if (!process.env.VITEST) {
   for (let c = 1; c <= 5; c++) { for (const d of Object.values(MACHINES)) if (d.chapter === c) d.baseCost *= arg(`m${c}`, 1); for (const u of UPGRADES) if (u.chapter === c) u.baseCost *= arg(`u${c}`, 1); }
   const cover = process.argv.find((v) => v.startsWith('cover='))?.slice(6).split(',').map(Number); // cover=1.25,2,3,6: people per form at counter to mega counter
   if (cover) (['counter', 'doubleCounter', 'driveIn', 'megaCounter'] as const).forEach((id, i) => { COUNTER_COVER[id] = cover[i]!; });
-  for (let c = 3; c <= 6; c++) CASE_COVER[c - 1] = arg(`case${c}`, CASE_COVER[c - 1]!); // case5=0.4: people per form at the end of chapter 5
+  for (let c = 3; c <= 6; c++) { CASE_COVER[c - 1] = arg(`case${c}`, CASE_COVER[c - 1]!); FLOW_DISTANCE[c - 1] = arg(`flow${c}`, FLOW_DISTANCE[c - 1]!); } // case5=0.4 flow5=0.06: people per form and reach of flow at the end of chapter 5
   const n = arg('players', 1), k = arg('seeds', 3), folder = process.argv.find((v) => v.startsWith('saves='))?.slice(6);
   if (folder) mkdirSync(folder, { recursive: true });
   for (let seed = arg('from', 1); seed < arg('from', 1) + k; seed++) {

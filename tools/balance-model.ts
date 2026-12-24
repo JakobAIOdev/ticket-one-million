@@ -2,7 +2,7 @@
 import { COUNTER_COVER, MACHINES } from '../src/content/machines';
 import type { Mods } from '../src/content/effects';
 import type { MachineId } from '../src/shared/types';
-import { BELT_GAP, BELT_SPEED, CANNON_SALVO, caseCover, FEE, flowDistance, LEVEL_POWER, LEVEL_SPEED } from '../src/sim/tuning';
+import { AUTO_SPEED, BELT_GAP, BELT_SPEED, CANNON_SALVO, caseCover, FEE, flowDistance, LEVEL_POWER, LEVEL_SPEED } from '../src/sim/tuning';
 
 export interface Part { def: MachineId; level: number }
 /**
@@ -45,7 +45,7 @@ export function estimate(w: World): Estimate {
     let value = cases * (1 + Math.min(1, m.goldenChance) * (m.goldenValue - 1)), count = 1; const rates: number[] = [];
     for (let i = 0; i < l.parts.length;) {
       const p = l.parts[i]!; let v = 0; while (i < l.parts.length && l.parts[i]!.def === p.def) v += rate(l.parts[i++]!); // side by side
-      const d = MACHINES[p.def]; rates.push((v * (d.manual ? 0.5 : 1)) / count); // in units of the line's first good
+      const d = MACHINES[p.def], self = p.def === 'handPress' ? m.autoPress : p.def === 'stampDesk' ? m.autoDesk : p.def === 'wasteBin' ? m.autoBin : 0; rates.push((v * (d.manual ? (self > 0 ? AUTO_SPEED : 0) : 1)) / count); // in units of the line's first good
       if (d.category === 'print') count *= 1 + Math.min(1, m.doublePrint);
       if (p.def === 'copier') { count *= m.copyCount; value *= m.copyValue; }
       if (p.def === 'laminator') value *= 1 + m.laminateValue;

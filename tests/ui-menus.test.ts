@@ -26,7 +26,7 @@ function office(rows: Row[], rates: Partial<GameState['rates']> = {}, chapter = 
   }
   return analyse({ machines, money: 1000, rates: { ...plenty, ...rates } }, { unlocked: (d) => MACHINES[d].chapter <= chapter, cost: (d) => MACHINES[d].baseCost, mods: { ...STAT_BASE, ...mods } as Mods });
 }
-const even: Row[] = [['paperTree', 12], ['printer', 10], ['stampBot', 10], ['counter', 4]];
+const even: Row[] = [['paperTree', 10], ['printer', 10], ['stampBot', 10], ['counter', 4]];
 
 describe('bottleneck', () => {
   test('nothing built', () => { expect(office([]).head).toMatchObject({ id: 'empty', suggestion: { def: 'wasteBin' } }); });
@@ -53,22 +53,22 @@ describe('bottleneck', () => {
     expect(r.head.id).toBe('flow'); expect(r.stages[2]!.eff).toBeCloseTo(4); expect(r.stages[3]!.eff).toBeCloseTo(1);
   });
   test('the pigeon loft needs no footfall', () => { expect(office([['pigeonLoft', 1]], { flowSupply: 0, flowDemand: 9 }).stages[3]!.eff).toBeCloseTo(1 / MACHINES.pigeonLoft.cycle); });
-  test('jams', () => { expect(office([['paperTree', 12], ['printer', 3], ['printer', 7, 'jammed'], ['stampBot', 10], ['counter', 4]]).head).toMatchObject({ id: 'jam', count: 7 }); });
+  test('jams', () => { expect(office([['paperTree', 10], ['printer', 3], ['printer', 7, 'jammed'], ['stampBot', 10], ['counter', 4]]).head).toMatchObject({ id: 'jam', count: 7 }); });
   test('a harmless jam is only noted', () => {
     const r = office([...even, ['paperTree', 1, 'jammed']]); expect(r.head.id).toBe('fine'); expect(r.rest.map((f) => f.id)).toContain('jam');
   });
   test('full here, waiting there: the way between is broken', () => {
-    expect(office([['paperTree', 12], ['printer', 10, 'outputBlocked'], ['stampBot', 10, 'noInput'], ['counter', 4]]).head).toMatchObject({ id: 'link', stage: 'print' });
+    expect(office([['paperTree', 10], ['printer', 10, 'outputBlocked'], ['stampBot', 10, 'noInput'], ['counter', 4]]).head).toMatchObject({ id: 'link', stage: 'print' });
   });
   test('missing hands', () => {
     expect(office([['paperTree', 6], ['printer', 6], ['stampDesk', 2, 'idle', 3], ['foldingTable', 4]]).head).toMatchObject({ id: 'hand', stage: 'stamp', count: 6 });
-    expect(office([['wasteBin', 1], ['handPress', 1], ['stampDesk', 1], ['foldingTable', 1]], {}, 1).head).toMatchObject({ id: 'allHand', suggestion: { kind: 'research' } });
+    expect(office([['wasteBin', 1], ['handPress', 1], ['stampDesk', 1], ['foldingTable', 1]], {}, 1).head).toMatchObject({ id: 'allHand', suggestion: { kind: 'build', def: 'paperTree' } });
     expect(office([['paperTree', 6], ['printer', 6], ['stampDesk', 3], ['foldingTable', 4]], {}, 6, { autoDesk: 1 }).head.id).not.toBe('hand');
   });
   test('all fine', () => { expect(office(even).head.id).toBe('fine'); });
-  test('unstamped forms make stamping optional', () => { expect(office([['paperTree', 12], ['printer', 10], ['counter', 4]], {}, 6, { acceptUnstamped: 0.35 }).head.id).toBe('fine'); });
+  test('unstamped forms make stamping optional', () => { expect(office([['paperTree', 10], ['printer', 10], ['counter', 4]], {}, 6, { acceptUnstamped: 0.35 }).head.id).toBe('fine'); });
   test('every finding has a text without open placeholders', () => {
-    const all = [office([]), office([['paperTree', 5]]), office(even), office(even, { powerSupply: 1, powerDemand: 9 }), office(even, { flowSupply: 1 }), office([['paperTree', 5], ['printer', 1], ['stampBot', 5], ['counter', 3]]), office([['paperTree', 6], ['printer', 6], ['stampDesk', 2], ['foldingTable', 4]]), office([['wasteBin', 1], ['handPress', 1], ['stampDesk', 1, 'idle', 2], ['foldingTable', 1]]), office([['paperTree', 12], ['printer', 10, 'outputBlocked'], ['stampBot', 10, 'noInput'], ['counter', 4]]), office([['paperTree', 1, 'jammed'], ['printer', 1], ['stampBot', 1], ['counter', 1]])];
+    const all = [office([]), office([['paperTree', 5]]), office(even), office(even, { powerSupply: 1, powerDemand: 9 }), office(even, { flowSupply: 1 }), office([['paperTree', 5], ['printer', 1], ['stampBot', 5], ['counter', 3]]), office([['paperTree', 6], ['printer', 6], ['stampDesk', 2], ['foldingTable', 4]]), office([['wasteBin', 1], ['handPress', 1], ['stampDesk', 1, 'idle', 2], ['foldingTable', 1]]), office([['paperTree', 10], ['printer', 10, 'outputBlocked'], ['stampBot', 10, 'noInput'], ['counter', 4]]), office([['paperTree', 1, 'jammed'], ['printer', 1], ['stampBot', 1], ['counter', 1]])];
     for (const r of all) for (const f of [r.head, ...r.rest]) {
       const d = say(f); for (const s of [d.title, d.text, d.advice]) { expect(s).not.toMatch(/ui\.menu|[{}]|NaN|Infinity|undefined/); }
       if (f.id !== 'fine' && f.id !== 'empty') expect(t(`ui.menu.note.${f.id}`)).not.toMatch(/^ui\./);

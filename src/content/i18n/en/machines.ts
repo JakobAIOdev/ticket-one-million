@@ -4,7 +4,7 @@ import { table } from './build';
 /** name, desc (what it does, with a wink), hint (how it works, plainly) */
 const rows: Record<MachineId, [string, string, string]> = {
   wasteBin: ['Waste Paper Bin', 'Provides paper that has only been thrown away once.', 'Work it by hand to pull out paper. Higher levels give more sheets per pull.'],
-  paperTree: ['Paper Tree', 'Grows A4 directly, which saves everyone the business with the sawmill.', 'Makes paper on its own. Needs no power and no input.'],
+  paperTree: ['Paper Tree', 'Grows A4 directly, which saves everyone the business with the sawmill.', 'Makes paper on its own, without power. Point its exit at a press, or fetch the paper.'],
   paperMill: ['Paper Mill', 'Turns a small river into paper; the river has been informed.', 'Makes paper quickly. Needs power.'],
   pulpPlant: ['Pulp Plant', 'Makes paper faster than anyone can think of something to put on it.', 'Makes paper in huge amounts. Needs a lot of power and fast belts.'],
 
@@ -12,7 +12,7 @@ const rows: Record<MachineId, [string, string, string]> = {
   printer: ['Printer', 'Prints forms, and only mentions the cyan when it is feeling low.', 'Turns paper into forms on its own. Needs power.'],
   rotaryPress: ['Rotary Press', 'Built for newspapers, but finds forms have the better plot.', 'Turns paper into forms very quickly. Needs power.'],
 
-  stampDesk: ['Stamp Desk', 'A desk, a stamp, and the quiet authority of both.', 'Load forms, then stamp by hand. Good timing makes a perfect stamp, worth more.'],
+  stampDesk: ['Stamp Desk', 'A desk, a stamp, and the quiet authority of both.', 'Load forms, then stamp by hand. Perfect stamps are worth more, and each one in a row adds 5%, up to 50%.'],
   stampBot: ['Stamp Bot', 'Stamps forms all day and has never once asked what they say.', 'Stamps forms on its own. Needs power.'],
   stampHammer: ['Stamp Hammer', 'Approves forms so firmly that the desk below is approved as well.', 'Stamps forms quickly. Needs power.'],
   stampCarousel: ['Stamp Carousel', 'The stamps go round in a circle, like most decisions here, but these arrive.', 'Stamps forms extremely quickly. Needs a lot of power.'],
@@ -34,8 +34,8 @@ const rows: Record<MachineId, [string, string, string]> = {
   foldingTable: ['Folding Table', 'Becomes a government office the moment somebody stands behind it.', 'Takes stamped forms and serves people. Needs flow, meaning people who step up.'],
   counter: ['Counter', 'Has a pane of glass, and with it, dignity.', 'Here a form covers 1.25x as many people as at the folding table, and faster. Needs flow.'],
   doubleCounter: ['Double Counter', 'Two windows, so that people can wonder if the other one is quicker.', 'Each form covers 1.75x as many people as at the folding table. Has two inputs. Needs flow.'],
-  driveIn: ['Drive-In Counter', 'Serves citizens at walking pace, engines off, elbows out.', 'Each form covers 2.5x as many people as at the folding table. Needs power and plenty of flow.'],
-  megaCounter: ['Mega Counter', 'So many windows that it has its own weather and a small lost property office.', 'Each form covers 5x as many people as at the folding table. Three inputs. Needs a lot of power and flow.'],
+  driveIn: ['Drive-In Counter', 'Serves citizens at walking pace, engines off, elbows out.', 'Each form covers 2x as many people as at the folding table. Needs power and plenty of flow.'],
+  megaCounter: ['Mega Counter', 'So many windows that it has its own weather and a small lost property office.', 'Each form covers 4x as many people as at the folding table. Three inputs. Needs a lot of power and flow.'],
 
   rope: ['Queue Rope', 'A velvet suggestion that people are strangely keen to follow.', 'Gives +1 flow: one more person per second reaches the counters.'],
   walkway: ['Moving Walkway', 'People arrive without walking, and still sit down to recover.', 'Gives +6 flow. Needs power.'],

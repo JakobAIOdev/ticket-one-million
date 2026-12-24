@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { STAT_BASE } from '@/content/effects';
 import { createSim, FINALE_POS, type SimState } from '@/sim';
 import crowdFinale from '@/crowd/finale.ts?raw';
 import type { Command, Dir, MachineId, Sim } from '@/shared/types';
@@ -27,7 +28,7 @@ describe('hand work', () => {
     for (const grade of ['miss', 'perfect', 'ok', 'perfect', 'ok'] as const) { ok(sim, { type: 'operate', uid: desk, grade }); run(sim, 1); }
     ok(sim, { type: 'take', uid: desk, max: 9 }); ok(sim, { type: 'throwHit', people: 1 }); ok(sim, { type: 'put', uid: table, max: 9 });
     run(sim, 10);
-    expect(sim.state.stats.served).toBeCloseTo(5); expect(sim.state.stats.perfect).toBe(2); expect(sim.state.money).toBeGreaterThan(5);
+    expect(sim.state.stats.served).toBeCloseTo(4 + STAT_BASE.throwMult); expect(sim.state.stats.perfect).toBe(2); expect(sim.state.money).toBeGreaterThan(5);
   });
 });
 

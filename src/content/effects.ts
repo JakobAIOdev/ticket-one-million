@@ -4,15 +4,15 @@
  */
 export const STAT_BASE = {
   // hands
-  carryMax: 4, walkSpeed: 5, jump: 5.2, reach: 3.2, throwPower: 13, stampSpeed: 1, perfectWindow: 0.16,
+  carryMax: 6, walkSpeed: 5, jump: 5.2, reach: 3.2, throwPower: 13, stampSpeed: 1, perfectWindow: 0.16,
   /** Extra items per manual operation. */
   handBatch: 0,
   /** Value multiplier of a perfectly stamped form. */
   perfectBonus: 1.5,
   /** Value multiplier of every hand-stamped form. */
   handValue: 1,
-  /** Coverage of a thrown form relative to a counter. */
-  throwMult: 1,
+  /** Coverage of a thrown form relative to the folding table. */
+  throwMult: 1.5,
   /** People a thrown form sends running to the counters. */
   throwPull: 0,
   /** 1: a perfect stamp speeds up all machines for a moment. */

@@ -13,14 +13,14 @@ export const FEE = [1, 1, 1, 1, 1, 1] as const;
  * The end of the queue moves away, so the same ropes and slides bring fewer people per second.
  * Values at the end of each chapter; in between it changes gradually, so nothing drops when a chapter begins.
  */
-export const FLOW_DISTANCE = [1, 1, 0.75, 0.25, 0.09, 0.08] as const;
+export const FLOW_DISTANCE = [1, 1, 0.75, 0.16, 0.032, 0.016];
 /**
  * Whoever has waited longer brings a thicker case, so the same form covers fewer people. Hits every counter and every throw alike;
  * the big machines, refinement and new forms are the answer to it. Gradual like FLOW_DISTANCE.
  */
-export const CASE_COVER = [1, 1, 1, 0.75, 0.5, 0.5];
+export const CASE_COVER = [1, 0.66, 0.5, 0.25, 0.075, 0.04];
 function ease(table: readonly number[], chapter: number, remaining: number): number {
-  if (chapter < 3) return 1;
+  if (chapter < 2) return 1;
   const from = CHAPTER_END[chapter - 2]!, to = CHAPTER_END[chapter - 1]!, a = table[chapter - 2]!, b = table[chapter - 1]!;
   return a + (b - a) * Math.min(1, Math.max(0, (from - remaining) / (from - to)));
 }
@@ -43,6 +43,11 @@ export const TUNNEL_RANGE = 8;
 export const CANNON_SALVO = 4;
 /** Copying something worth less than this is refused by the copier; it passes through. */
 export const COPY_MIN = 0.6;
+/** Speed of hand tools that work on their own, relative to the machine's cycle. */
+export const AUTO_SPEED = 0.5;
+/** Each perfect stamp in a row makes the next one worth this much more, up to ten in a row. */
+export const COMBO_STEP = 0.05;
+export const COMBO_MAX = 10;
 export const INTERN_SPEED = 3;
 export const SHOVE_SECONDS = 0.6;
 export const INSPECTOR_PERMITS = 4;
