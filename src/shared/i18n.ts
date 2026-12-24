@@ -2,7 +2,7 @@
 export type Lang = 'de' | 'en';
 export type Dict = Record<string, string>;
 const dicts: Record<Lang, Dict> = { de: {}, en: {} };
-let lang: Lang = 'de';
+let lang: Lang = 'en';
 const listeners = new Set<() => void>();
 export function register(l: Lang, d: Dict): void { Object.assign(dicts[l], d); }
 export function setLang(l: Lang): void { if (l === lang) return; lang = l; listeners.forEach((f) => f()); }
@@ -10,7 +10,7 @@ export function getLang(): Lang { return lang; }
 export function onLang(f: () => void): () => void { listeners.add(f); return () => { listeners.delete(f); }; }
 /** Placeholders: "{name}". Missing keys return the key, so gaps are visible. */
 export function t(key: string, params?: Record<string, string | number>): string {
-  const s = dicts[lang][key] ?? dicts.de[key] ?? key;
+  const s = dicts[lang][key] ?? dicts.en[key] ?? key;
   return params ? s.replace(/\{(\w+)\}/g, (m, k: string) => String(params[k] ?? m)) : s;
 }
 /** 999 → "999", 18700 → "18,7 Tsd." (de) / "18.7K" (en). */
