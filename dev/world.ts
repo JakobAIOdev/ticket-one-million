@@ -18,7 +18,9 @@ const state = { version: 1, time: 0, remaining, money: 0, permits: 0, chapter: N
   stats: { served: 0, earned: 0, stamped: 0, perfect: 0, thrown: 0, built: 0, shoved: 0 } } as unknown as GameState;
 const subs = new Map<string, Set<(e: never) => void>>();
 const emit = <K extends keyof SimEvents>(k: K, e: SimEvents[K]) => { subs.get(k)?.forEach((f) => f(e as never)); };
-const sim = { state, me: 'local', on: (k: string, f: (e: never) => void) => { let s = subs.get(k); if (!s) subs.set(k, (s = new Set())); s.add(f); return () => { s!.delete(f); }; }, dispatch: () => ({ ok: true }), tick: () => {} } as unknown as Sim;
+const fakeSim = { state, me: 'local', on: (k: string, f: (e: never) => void) => { let s = subs.get(k); if (!s) subs.set(k, (s = new Set())); s.add(f); return () => { s!.delete(f); }; }, dispatch: () => ({ ok: true }), tick: () => {} } as unknown as Sim;
+let sim: Sim = fakeSim;
+if (P.get('sim') === 'real') { sim = (await import('@/sim')).createSim(7); await import('@/content/i18n'); } // real rules: use dev.sim.dispatch(), dev.tick(seconds)
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
@@ -40,6 +42,7 @@ const dev = {
   cam(x: number, y: number, z: number, tx: number, ty: number, tz: number, fov = 70) { ctx.camera.position.set(x, y, z); ctx.camera.lookAt(tx, ty, tz); ctx.camera.fov = fov; ctx.camera.updateProjectionMatrix(); },
   step(s = 0.1, dt = 1 / 30) { const n = Math.max(1, Math.round(s / dt)); for (let i = 0; i < n - 1; i++) { state.time += dt; for (const v of views) v.update(dt, 1); } frame(dt); },
   set(patch: Partial<GameState>) { const c = state.chapter; Object.assign(state, patch); if (patch.remaining !== undefined && patch.chapter === undefined) state.chapter = chapterOf(patch.remaining); if (state.chapter > c) for (let i = c + 1; i <= state.chapter; i++) emit('chapter', { chapter: i }); if (patch.finale) emit('finale', { phase: patch.finale }); },
+  tick(s: number) { for (let i = 0; i < s * 20; i++) sim.tick(0.05); },
   info() { return { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles, programs: renderer.info.programs?.length, textures: renderer.info.memory.textures, geometries: renderer.info.memory.geometries, updateMs: +cpu.toFixed(2) }; },
   /** Average GPU+CPU frame time over n frames (forces completion with readPixels). */
   bench(n = 30) { const gl = renderer.getContext(), px = new Uint8Array(4), t = performance.now(); for (let i = 0; i < n; i++) { frame(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return +((performance.now() - t) / n).toFixed(2); },
