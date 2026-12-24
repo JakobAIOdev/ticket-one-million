@@ -7,6 +7,8 @@ import type { RenderCtx } from '@/shared/render';
 import type { CrowdView, Quality, Sim, WorldView } from '@/shared/types';
 import { rng } from '@/world/kit';
 import { createActors, type Actor } from './actors';
+import { createBubbles } from './bubbles';
+import { createFinale } from './finale';
 import { createFx } from './fx';
 import { idAttribute, paintGeometry, realGeometry } from './geo';
 import { createLayout, firstVisible } from './layout';
@@ -18,13 +20,12 @@ import type { BubbleSource } from './types';
 interface Rings { real: number; realMax: number; near: number; nearMax: number; mid: number; midMax: number; shadow: number; blob: number }
 const RINGS: Record<Quality, Rings> = {
   low: { real: 6, realMax: 14, near: 14, nearMax: 110, mid: 36, midMax: 600, shadow: 16, blob: 80 },
-  medium: { real: 10, realMax: 36, near: 22, nearMax: 300, mid: 48, midMax: 1300, shadow: 27, blob: 1e9 },
-  high: { real: 14, realMax: 80, near: 34, nearMax: 800, mid: 85, midMax: 3600, shadow: 38, blob: 1e9 },
+  medium: { real: 10, realMax: 30, near: 22, nearMax: 260, mid: 48, midMax: 950, shadow: 27, blob: 1e9 },
+  high: { real: 14, realMax: 70, near: 34, nearMax: 600, mid: 85, midMax: 2400, shadow: 38, blob: 1e9 },
 };
 const CAP = { real: 160, chunk: 160 * 24, near: 1600, mid: 7000, shadow: 2600 };
 
 interface Extra { update(dt: number): void; dispose(): void }
-const extras = import.meta.glob(['./finale.ts', './bubbles.ts'], { eager: true }) as Record<string, { createFinale?: (c: RenderCtx, s: Sim, w: WorldView) => Extra; createBubbles?: (c: RenderCtx, src: BubbleSource) => Extra }>;
 
 export function createCrowd(ctx: RenderCtx, sim: Sim, world: WorldView): CrowdView {
   const lay = createLayout(world), rand = rng(4242), N = lay.n, U = CROWD_UNIFORMS, group = new THREE.Group(); group.name = 'crowd'; ctx.scene.add(group);
@@ -40,13 +41,13 @@ export function createCrowd(ctx: RenderCtx, sim: Sim, world: WorldView): CrowdVi
   U.uStat.value = stat; U.uDyn.value = dynTex; U.uAcc.value = real.texture; U.uSun.value.copy(ctx.sunDir).normalize();
   const batch = (name: string, g: THREE.InstancedBufferGeometry, m: THREE.Material, cap: number) => {
     const id = idAttribute(cap); g.setAttribute('aId', id); g.instanceCount = 0; const mesh = new THREE.Mesh(g, m); mesh.name = `crowd-${name}`; mesh.frustumCulled = false; mesh.matrixAutoUpdate = false; mesh.receiveShadow = true; group.add(mesh);
-    return { mesh, g, id, ids: id.array as Uint32Array, cap, n: 0, scale: 1 };
+    return { mesh, g, id, ids: id.array as Uint32Array, cap, n: 0 };
   };
   type Batch = ReturnType<typeof batch>;
   const quad = new THREE.InstancedBufferGeometry(); quad.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
   const B = {
     real: batch('real', real.body, mats.real, CAP.real), acc: batch('acc', real.chunk, mats.acc, CAP.chunk), near: batch('near', paintGeometry(0), mats.paint, CAP.near), mid: batch('mid', paintGeometry(1), mats.paint, CAP.mid),
-    far: batch('far', paintGeometry(2), mats.far, N + MAX_DYN), blob: batch('blob', quad, mats.blob, N + MAX_DYN), cast: batch('cast', paintGeometry(1), mats.far, CAP.shadow),
+    far: batch('far', paintGeometry(2), mats.far, N + MAX_DYN), blob: batch('blob', quad, mats.blob, N + MAX_DYN), cast: batch('cast', paintGeometry(3), mats.far, CAP.shadow),
   };
   const chunkAttr = idAttribute(CAP.chunk), chunkIds = chunkAttr.array as Uint32Array; real.chunk.setAttribute('aChunk', chunkAttr);
   mats.blob.side = THREE.DoubleSide; B.blob.mesh.receiveShadow = false; B.blob.mesh.renderOrder = -1;
@@ -90,20 +91,22 @@ export function createCrowd(ctx: RenderCtx, sim: Sim, world: WorldView): CrowdVi
   const put = (b: Batch, id: number) => { if (b.n < b.cap) b.ids[b.n++] = id; };
   let R = RINGS.medium; const r1 = { real: 0, near: 0, mid: 0 };
   const place = (id: number, k: number, d: number, seen: boolean, a: number, b: number) => {
-    if (d < R.shadow) put(B.cast, id); if (!seen) return; put(B.blob, id);
+    if (d < R.shadow) put(B.cast, id); if (!seen) return; put(B.blob, id); if (d < 120) seenAt[d | 0]!++;
     const was = lod[k]!, h = 1.07; let l = d < r1.real * (was === 0 ? h : 1) ? 0 : d < r1.near * (was <= 1 ? h : 1) ? 1 : d < r1.mid * (was <= 2 ? h : 1) ? 2 : 3;
     if (l === 0 && B.real.n >= CAP.real) l = 1; if (l === 1 && B.near.n >= CAP.near) l = 2; if (l === 2 && B.mid.n >= CAP.mid) l = 3; lod[k] = l;
     if (l === 0) { put(B.real, id); const n = real.chunksFor(a, b, chunkTmp); for (let c = 0; c < n && B.acc.n < CAP.chunk; c++) { chunkIds[B.acc.n] = chunkTmp[c]!; B.acc.ids[B.acc.n++] = id; } }
     else put(l === 1 ? B.near : l === 2 ? B.mid : B.far, id);
   };
-  /** Keeps a ring under its cap by pulling it in a little each frame, and lets it out again later. */
-  const breathe = (b: Batch, max: number) => { if (b.n > max) b.scale = Math.max(0.35, b.scale * (b.n > max * 1.5 ? 0.85 : 0.965)); else if (b.n < max * 0.82) b.scale = Math.min(1, b.scale * 1.01); };
+  /** People seen per metre of distance, last frame: gives the radius at which a ring reaches its cap. */
+  const seenAt = new Int32Array(120);
+  const reach = (cap: number, max: number) => { let sum = 0; for (let m = 0; m < max; m++) { sum += seenAt[m]!; if (sum > cap) return Math.max(2, m + 1 - (sum - cap) / seenAt[m]!); } return max; };
+  const settle = (key: 'real' | 'near' | 'mid', to: number) => { r1[key] = to < r1[key] ? to : Math.abs(to - r1[key]) > 6 ? to : r1[key] + (to - r1[key]) * 0.15; };
   const flush = (b: Batch) => { b.g.instanceCount = b.n; b.mesh.visible = b.n > 0; if (b.n) { b.id.clearUpdateRanges(); b.id.addUpdateRange(0, b.n); b.id.needsUpdate = true; } };
   const cull = () => {
     const cam = ctx.camera; cam.updateMatrixWorld(); frustum.setFromProjectionMatrix(vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (let p = 0; p < 6; p++) { const q = frustum.planes[p]!; planes[p * 4] = q.normal.x; planes[p * 4 + 1] = q.normal.y; planes[p * 4 + 2] = q.normal.z; planes[p * 4 + 3] = q.constant; }
     const ex = cam.position.x, ey = cam.position.y, ez = cam.position.z; U.uEye.value.set(ex, ey, ez); U.uReach.value = R.shadow;
-    r1.real = R.real * B.real.scale; r1.near = Math.max(r1.real, R.near * B.near.scale); r1.mid = Math.max(r1.near, R.mid * B.mid.scale);
+    settle('real', reach(R.realMax, R.real)); settle('near', Math.max(r1.real, reach(R.realMax + R.nearMax, R.near))); settle('mid', Math.max(r1.near, reach(R.realMax + R.nearMax + R.midMax, R.mid))); seenAt.fill(0);
     for (const k in B) B[k as keyof typeof B].n = 0;
     const farIds = B.far.ids, blobIds = B.blob.ids; let fn = 0, bn = 0;
     for (let c = 0; c < lay.chunks; c++) {
@@ -121,7 +124,6 @@ export function createCrowd(ctx: RenderCtx, sim: Sim, world: WorldView): CrowdVi
     }
     B.far.n = fn; B.blob.n = bn;
     for (const a of actors.all) if (actors.alive(a)) { const y = a.y + a.hop + 0.8, k = depthIn(a.x, y, a.z); if (k > -4.5) place(DYN + a.slot, N + a.slot, Math.hypot(a.x - ex, y - ey, a.z - ez), k > -1.5, a.a, a.b); }
-    breathe(B.real, R.realMax); breathe(B.near, R.nearMax); breathe(B.mid, R.midMax);
     for (const k in B) flush(B[k as keyof typeof B]);
     if (B.acc.n) { chunkAttr.clearUpdateRanges(); chunkAttr.addUpdateRange(0, B.acc.n); chunkAttr.needsUpdate = true; }
   };
@@ -177,7 +179,7 @@ export function createCrowd(ctx: RenderCtx, sim: Sim, world: WorldView): CrowdVi
       const a = actors.byId(id); if (!a || a.scale < 0.5) return false; out.x = a.x; out.y = actors.headY(a); out.z = a.z; return true;
     },
   };
-  const parts: Extra[] = []; for (const m of Object.values(extras)) { if (m.createFinale) parts.push(m.createFinale(ctx, sim, world)); if (m.createBubbles) parts.push(m.createBubbles(ctx, source)); }
+  const parts: Extra[] = [createFinale(ctx, sim, world), createBubbles(ctx, source)];
 
   setRemaining(sim.state.remaining, true);
   return {

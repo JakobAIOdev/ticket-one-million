@@ -30,15 +30,15 @@ export function idAttribute(cap: number, size = 1): THREE.InstancedBufferAttribu
   const a = new THREE.InstancedBufferAttribute(new Uint32Array(cap * size), size); a.setUsage(THREE.DynamicDrawUsage); a.gpuType = THREE.IntType; return a;
 }
 
-/** Painted figure. detail 0: up close beyond the real one, 1: middle, 2: far away (no hands, feet or bag). */
-export function paintGeometry(detail: 0 | 1 | 2): THREE.InstancedBufferGeometry {
+/** Painted figure. detail 0: up close beyond the real one, 1: middle, 2: far away (no hands, feet or bag), 3: shadow caster. */
+export function paintGeometry(detail: 0 | 1 | 2 | 3): THREE.InstancedBufferGeometry {
   const m = new Mesh(), coat = (y: number) => bodyRadius(y) + 0.02;
   const P: [number, number][] = detail === 0 ? [[0.26, 0.085], [0.35, 0.16], [coat(0.5), 0.5], [coat(0.82), 0.82], [0.325, 0.96], [0.287, 1.005], [0.285, 1.22], [0.25, 1.355], [0.16, 1.452], [0.0005, 1.5]]
-    : detail === 1 ? [[0.30, 0.07], [0.352, 0.45], [0.318, 0.97], [0.29, 1.2], [0.19, 1.43], [0.0005, 1.5]] : [[0.31, 0.03], [0.345, 0.5], [0.30, 1.15], [0.0005, 1.5]];
-  const seg = [12, 7, 4][detail]!;
+    : detail === 1 ? [[0.30, 0.07], [0.352, 0.45], [0.318, 0.97], [0.29, 1.2], [0.19, 1.43], [0.0005, 1.5]] : detail === 2 ? [[0.335, 0.03], [0.315, 1.16], [0.0005, 1.5]] : [[0.33, 0.05], [0.33, 0.95], [0.27, 1.32], [0.0005, 1.5]];
+  const seg = [12, 7, 4, 7][detail]!;
   m.rings(P.length, seg, PART.body, (r, s, c) => { const a = P[Math.max(0, r - 1)]!, b = P[Math.min(P.length - 1, r + 1)]!, l = Math.hypot(b[0] - a[0], b[1] - a[1]), nr = (b[1] - a[1]) / l, ny = (a[0] - b[0]) / l, q = P[r]!; return [s * q[0], q[1], c * q[0], s * nr, ny, c * nr]; }, detail === 2 ? 0.5 : 0);
   // hat or hairdo: rings are resolved in the vertex shader; coarser levels skip some
-  const T = detail === 0 ? [0, 1, 2, 3, 4] : detail === 1 ? [0, 1, 3, 4] : [1, 3, 4], ts = [10, 7, 4][detail]!;
+  const T = detail === 0 ? [0, 1, 2, 3, 4] : detail === 1 ? [0, 1, 3, 4] : [1, 3, 4], ts = [10, 7, 4, 7][detail]!;
   m.rings(T.length, ts, PART.topper, (r, s, c) => [s, T[r]!, c, 0, 1, 0], detail === 2 ? 0.5 : 0);
   if (detail < 2) {
     for (const s of [1, -1]) {

@@ -146,7 +146,7 @@ export function createActors(sim: Sim, world: WorldView, fx: Fx, rand: () => num
         if (d.gold && rand() < dt * 14) fx.burst('star', d.x, d.y + d.hop + 1.2, d.z, 1, 0.8);
         if (t > 0.84) { d.hop = base; d.spin = 0; depart(d); } break; }
       case St.Skip: {
-        go(d, dt, 3.6); d.up = 0.75 + 0.25 * Math.sin(t * 9); d.hop += d.vy === 0 ? 0 : 0; d.grin = 1; const sk = Math.abs(Math.sin(t * 6)) * 0.28; d.squash = 0.94 + sk * 0.4; d.pitch = 0.08; if (d.gold && rand() < dt * 14) fx.burst('star', d.x, d.y + 1.3, d.z, 1, 0.6);
+        go(d, dt, 3.6); d.up = 0.75 + 0.25 * Math.sin(t * 9); d.grin = 1; const sk = Math.abs(Math.sin(t * 6)) * 0.28; d.squash = 0.94 + sk * 0.4; d.pitch = 0.08; if (d.gold && rand() < dt * 14) fx.burst('star', d.x, d.y + 1.3, d.z, 1, 0.6);
         if (t > d.fuse) { d.st = St.Poof; d.t = 0; d.fuse = 1; d.spin = 9; d.pitch = 0; } break; }
       case St.Fly: {
         d.vy -= 9.5 * dt; d.x += d.vx * dt; d.z += d.vz * dt; d.hop += d.vy * dt; d.pitch = wrap(d.pitch + d.spin * dt); d.up = 1; d.scale = Math.min(1, (d.fuse - t) / 0.35);

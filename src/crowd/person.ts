@@ -13,7 +13,7 @@
  *   personMaterial()                                  shared MeshStandardMaterial with vertexColors. Do not mutate or dispose.
  *   personParts(lod)                                  low-level part list with colour slots and variants (used by the crowd shader)
  *
- * Triangles: high about 2,500, mid about 500, low about 90.
+ * Triangles: high about 3,000, mid about 500, low about 90.
  * Clerks look right with { hat: 'visor', cloth: PAL.officeBlue, glasses: 'round' }, interns with { hat: 'propeller' }.
  */
 import * as THREE from 'three';
@@ -65,6 +65,15 @@ export function bodyRadius(y: number): number {
   const top = 1.5, r = 0.285; if (y > top - r) return Math.sqrt(Math.max(0, r * r - (y - top + r) ** 2));
   return y < 0.62 ? 0.33 - 0.03 * ((y - 0.62) / 0.5) ** 2 : 0.33 - 0.045 * THREE.MathUtils.smoothstep(y, 0.62, 1.2);
 }
+/** Shapes the bob: ends roll in under the cheeks and at the front edges, so it reads as thick hair and not as a paper tube. */
+const tuck = (g: THREE.BufferGeometry, r0: number, h: number) => {
+  const p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), a = Math.abs(Math.atan2(x, z)), v = p.getY(i) / h + 0.5, edge = THREE.MathUtils.smoothstep(a, 1.1, 1.75), low = THREE.MathUtils.smoothstep(v, 0, 0.3);
+    const r = r0 - 0.025 + (0.045 + 0.03 * (1 - v)) * Math.sqrt(edge) * (0.25 + 0.75 * low), k = r / Math.hypot(x, z); p.setXYZ(i, x * k, p.getY(i) + 0.05 * (1 - v) * (1 - edge), z * k);
+  }
+  g.computeVertexNormals();
+};
 const lathe = (pts: [number, number][], seg: number) => { const g = new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg); g.computeVertexNormals(); return fixSeam(g, seg, pts.length); };
 /** LatheGeometry duplicates the seam column; average normals there. */
 function fixSeam(g: THREE.BufferGeometry, seg: number, n: number): THREE.BufferGeometry {
@@ -75,7 +84,7 @@ function fixSeam(g: THREE.BufferGeometry, seg: number, n: number): THREE.BufferG
 
 /** Every part at a level of detail, untransformed by height/girth. Merge what a look needs, or merge all and hide in a shader. */
 export function personParts(lod: PersonLod): PersonPart[] {
-  const hi = lod === 'high', mid = lod === 'mid', S = hi ? 20 : mid ? 10 : 6;
+  const hi = lod === 'high', mid = lod === 'mid', S = hi ? 28 : mid ? 10 : 6;
   const out: PersonPart[] = [];
   const add = (group: PartGroup, variant: string, slot: Slot, geo: THREE.BufferGeometry, color = 0xffffff) => { out.push({ group, variant, slot, color, geo }); };
   const ring = (ys: number[], grow: number): [number, number][] => ys.map((y) => [Math.max(0.0005, bodyRadius(y) + grow), y]);
@@ -105,12 +114,12 @@ export function personParts(lod: PersonLod): PersonPart[] {
   // hands
   if (lod !== 'low') for (const s of [1, -1] as const) { const g = hand(hi, s); g.applyMatrix4(xf(HAND_REST.x * s, HAND_REST.y, HAND_REST.z)); add(s > 0 ? 'handL' : 'handR', '', 'skin', g); }
 
-  const W = hi ? 16 : mid ? 8 : 5, top = 1.5, HR = 0.285, hc = top - HR; // head centre height
+  const W = hi ? 24 : mid ? 8 : 5, top = 1.5, HR = 0.285, hc = top - HR; // head centre height
   // hair: shells slightly larger than the skull
   const cap = (r: number, arc: number, tilt: number, dy = 0) => dome(HR + r, W, hi ? 7 : mid ? 4 : 2, arc, xf(0, hc + dy, 0, 0, tilt));
   add('hair', 'short', 'hair', cap(0.022, 1.32, -0.42));
   add('hair', 'bob', 'hair', cap(0.034, 1.5, -0.5));
-  if (lod !== 'low') { const b = new THREE.CylinderGeometry(HR + 0.034, HR + 0.055, 0.3, W, 2, true, Math.PI * 0.5 - 0.42, Math.PI + 0.84); b.applyMatrix4(xf(0, hc - 0.08, 0)); add('hair', 'bob', 'hair', b); }
+  if (lod !== 'low') { const b = new THREE.CylinderGeometry(HR, HR, 0.32, hi ? W + 6 : W, hi ? 5 : 2, true, Math.PI * 0.5 - 0.47, Math.PI + 0.94); tuck(b, HR, 0.32); b.applyMatrix4(xf(0, hc - 0.08, 0)); add('hair', 'bob', 'hair', b); }
   add('hair', 'bun', 'hair', cap(0.02, 1.36, -0.5)); add('hair', 'bun', 'hair', sphere(0.12, hi ? 10 : 6, hi ? 8 : 4, xf(0, top + 0.05, -0.1)));
   if (lod !== 'low') for (let i = 0; i < (hi ? 6 : 3); i++) { const a = -0.5 + (i / (hi ? 5 : 2)) * 1.9; add('hair', 'mohawk', 'hair', box(0.07, 0.2, 0.15, 0.03, new THREE.Matrix4().multiplyMatrices(xf(0, hc, 0, 0, -a + 0.35), xf(0, HR + 0.07, 0)))); }
   else add('hair', 'mohawk', 'hair', box(0.07, 0.2, 0.4, 0.03, xf(0, top + 0.05, 0)));

@@ -85,6 +85,8 @@ const VERT = /* glsl */ `
     uint A = t1.x, B = t1.y; float S = uintBitsToFloat(t1.z), yaw = t0.w, ph = float((B >> 14) & 1023u) / 1024.0, idle = d4.y;
     float H = 0.84 + float((B >> 3) & 63u) / 63.0 * 0.32, W = H * (0.94 + float((B >> 9) & 31u) / 31.0 * 0.24);
     int hat = int((A >> 20) & 7u), hair = int((A >> 23) & 7u), bag = int((A >> 28) & 3u);
+    // "excuse me": whoever the player walks into takes a step aside
+    { vec2 dd = t0.xz - uEye.xz; float l = length(dd); if (l < 1.12 && abs(uEye.y - t0.y - 1.4) < 1.6 && d2.x < 0.5) t0.xz += (l > 0.02 ? dd / l : vec2(1.0, 0.0)) * (0.78 + 0.30 * l - l); }
     vec3 p, n; int part; vec3 off = vec3(0.0); int top = 0;
 
     // ---- rest shape
@@ -146,9 +148,6 @@ const VERT = /* glsl */ `
       hy += d3.z;
       hl.z += walk * 0.17 * sin(wph); hr.z -= walk * 0.17 * sin(wph);
       hl = mix(hl, vec3(0.47, 1.50 + 0.07 * sin(uT * 17.0 + ph * 9.0), 0.12) - HL, handsUp); hr = mix(hr, vec3(-0.47, 1.50 + 0.07 * sin(uT * 17.0 + 2.0 + ph * 9.0), 0.12) - HR, handsUp);
-      #ifdef CROWD_DENSE_HANDS
-        hl.x -= 0.04; hr.x += 0.04;
-      #endif
       // blink
       { float k = fract(T / (2.8 + 2.4 * h1(ph * 3.0))) * 4.0; lid = mix(1.10, lid, clamp(abs(k - 0.07) / 0.07, 0.0, 1.0)); }
 
@@ -157,7 +156,7 @@ const VERT = /* glsl */ `
       if (part == ${PART.handL}) p += hl;
       else if (part == ${PART.handR} || part == ${PART.caseR}) p += hr;
       else if (part == ${PART.footL} || part == ${PART.footR}) { float sd = part == ${PART.footL} ? 1.0 : -1.0; p.z += walk * 0.15 * sin(wph) * -sd; p.y += walk * 0.10 * max(0.0, cos(wph) * -sd); if (part == ${PART.footR}) p.y += tap * 0.075 * smoothstep(-0.05, 0.16, p.z); }
-      else if (part == ${PART.pupil}) p += vec3(gaze.x * 0.034, gaze.y * 0.030, -0.012 * dot(gaze, gaze));
+      else if (part == ${PART.pupil}) p += vec3(gaze.x * 0.034, gaze.y * 0.030, -0.012 * dot(gaze, gaze) - 0.07 * (1.0 - smoothstep(1.115, 1.17, lid)));
       else if (part == ${PART.mouth}) { p.y = 1.075 + (p.y - 1.075) * clamp(smile, -0.8, 1.6); p.x *= 1.0 + 0.25 * handsUp; }
       else if (part == ${PART.brow}) p.y += 0.03 * min(browUp, 1.3) - 0.35 * max(0.0, 1.28 - lid) * 0.5;
       else if (part == ${PART.propeller}) turnY(p, uT * 5.0 + ph * 6.0 + d3.w * 30.0);
@@ -260,7 +259,8 @@ export function crowdMaterial(kind: Flavour): THREE.MeshStandardMaterial {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${define}\n${FRAG}`)
       .replace('#include <color_fragment>', 'diffuseColor.rgb = crowdColor();')
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n if (int(vPart + 0.5) == ${PART.eye} || int(vPart + 0.5) == ${PART.pupil}) roughnessFactor = 0.28;`)
-      .replace('#include <emissivemap_fragment>', `if ((vLk.y & ${1 << 24}u) != 0u) totalEmissiveRadiance += diffuseColor.rgb * 0.35;`);
+      .replace('#include <emissivemap_fragment>', `{ float rim = 1.0 - max(0.0, dot(normal, normalize(vViewPosition))); totalEmissiveRadiance += diffuseColor.rgb * (0.07 + vec3(1.0, 0.86, 0.62) * 0.55 * rim * rim * rim); }
+        if ((vLk.y & ${1 << 24}u) != 0u) totalEmissiveRadiance += diffuseColor.rgb * 0.35;`);
   };
   m.customProgramCacheKey = () => `crowd-${kind}`;
   return m;
