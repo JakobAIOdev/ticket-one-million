@@ -24,7 +24,8 @@ export function colorIndex(c: number, palette: readonly number[]): number {
 export interface CoopPrefs { name: string; color: number; url: string }
 export const COOP_KEY = 'ticket.coop';
 interface Store { getItem(k: string): string | null; setItem(k: string, v: string): void }
-export const defaultUrl = (host: string, secure = false): string => `${secure ? 'wss' : 'ws'}://${host || 'localhost'}:${DEFAULT_PORT}`;
+/** A hosted game (https) has its relay behind the same address, see deploy/. At home it runs on its own port. */
+export const defaultUrl = (host: string, secure = false): string => secure ? `wss://${host}/relay` : `ws://${host || 'localhost'}:${DEFAULT_PORT}`;
 /** `color`: badge of somebody who has not chosen one yet; not the same for everybody, or whole crews turn up in blue. */
 export function loadPrefs(store: () => Store, url: string, color = 0): CoopPrefs {
   const p: CoopPrefs = { name: '', color, url };

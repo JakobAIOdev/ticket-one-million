@@ -107,7 +107,7 @@ describe('stage clock', () => {
 
 describe('co-op form', () => {
   test('addresses and codes', () => {
-    expect(validUrl(defaultUrl('localhost'))).toBe(true); expect(validUrl('192.168.1.5')).toBe(true); expect(validUrl('not an address')).toBe(false);
+    expect(validUrl(defaultUrl('localhost'))).toBe(true); expect(defaultUrl('play.example.com', true)).toBe('wss://play.example.com/relay'); expect(validUrl(defaultUrl('play.example.com', true))).toBe(true); expect(validUrl('192.168.1.5')).toBe(true); expect(validUrl('not an address')).toBe(false);
     expect(isLocalUrl('localhost:8790')).toBe(true); expect(isLocalUrl('ws://192.168.1.5:8790')).toBe(false);
     expect(validRoom('a38 klm')).toBe('A38-KLM'); expect(validRoom('A3')).toBeNull();
   });

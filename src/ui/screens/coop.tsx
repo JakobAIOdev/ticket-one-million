@@ -15,7 +15,7 @@ const TABS = [{ id: 'host', icon: 'house', color: '#e3b9a0' }, { id: 'join', ico
 type Tab = (typeof TABS)[number]['id'];
 export const coopTab = signal<Tab>('host');
 const store = () => localStorage;
-const standardUrl = () => defaultUrl(location.hostname, location.protocol === 'https:');
+const standardUrl = () => defaultUrl(location.protocol === 'https:' ? location.host : location.hostname, location.protocol === 'https:');
 /** Room code as typed, kept for this tab so that neither "try again" nor a reload loses it. */
 const ROOM_KEY = 'ticket.room';
 const roomInput = signal((() => { try { return validRoom(sessionStorage.getItem(ROOM_KEY)) ?? ''; } catch { return ''; } })());
