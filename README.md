@@ -21,7 +21,11 @@ Open the address shown in the terminal. The game saves by itself in the browser;
 2. Everyone in the same network opens the network address of the game.
 3. One person chooses Co-op and hosts, the others join with the room code.
 
-The relay only forwards messages and stores nothing. The host's game is the one that is saved.
+The relay only forwards messages and stores nothing. The host's game is the one that is saved, and only the host can start a new shift. Your firewall must allow Node.js.
+
+Everyone, including the host, should open the *network* address, so the relay address is filled in correctly. Give the room code only to people you trust: everyone in the room can build and demolish.
+
+**Over the internet** (not tested yet): the simplest way is a private VPN such as Tailscale, then the same steps with the VPN address. Do not expose the development server to the internet.
 
 ## Controls
 

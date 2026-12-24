@@ -19,6 +19,8 @@ export function FinaleScreen() {
   const step = steps[Math.min(i, steps.length - 1)]!;
   // The new shift, or a run loaded by the host: this ending is over for everybody.
   useEvent('loaded', () => { if (ui.sim.state.finale === 'none') go('none'); });
+  // A colleague was faster: the talk about a finished step makes way for the next one.
+  useEvent('finale', (e) => { if ((act.value === 'need27B' || act.value === 'stamp27B') && e.phase !== act.value) go('none'); });
   const next = () => { if (i + 1 < steps.length) setI(i + 1); else go('none'); };
   /** Skipping goes to the next thing that is more than talk. */
   const skip = () => { const k = steps.findIndex((s, n) => n > i && s.kind !== 'say'); if (k < 0) go('none'); else setI(k); };
@@ -112,7 +114,8 @@ function Dark({ onNext }: { onNext: () => void }) {
 
 function Certificate() {
   const s = useSel((g) => ({ ...g.stats })), time = useSel((g) => Math.floor(g.time)), shift = useSel((g) => g.shift), done = useSel((g) => g.finale === 'done'), team = useSel((g) => g.players.size - 1);
-  const [ask, setAsk] = useState(false);
+  const [ask, setAsk] = useState(false); const [guest, setGuest] = useState(ui.host.net.status === 'joined');
+  useEffect(() => ui.host.net.onChange(() => setGuest(ui.host.net.status === 'joined')), []);
   useEffect(() => { const h = setTimeout(() => ui.play('stampPerfect'), 500); return () => clearTimeout(h); }, []);
   const keep = () => go('none');
   useEscape(() => { if (!ask) keep(); });
@@ -133,7 +136,7 @@ function Certificate() {
         <Stamp slam size={2.2} tilt={-11} class="served">{t('ui.scr.cert.stamp')}</Stamp>
       </div>
       <p class="postcard">{t('finale.done.0')}</p>
-      <div class="acts end"><Btn off={!done} onClick={() => setAsk(true)}><Icon id="ticket" />{t(done ? 'ui.scr.cert.shift' : 'ui.scr.cert.shiftWait')}</Btn><Btn tone="blue" size="lg" autofocus onClick={keep}>{t('ui.scr.cert.keep')}</Btn></div>
+      <div class="acts end"><Btn off={!done || guest} onClick={() => setAsk(true)}><Icon id="ticket" />{t(!done ? 'ui.scr.cert.shiftWait' : guest ? 'ui.scr.cert.shiftHost' : 'ui.scr.cert.shift')}</Btn><Btn tone="blue" size="lg" autofocus onClick={keep}>{t('ui.scr.cert.keep')}</Btn></div>
     </Card></Scrim>
     {ask && <ShiftForm next={shift + 1} rank={rank(shift + 1)} onNo={() => setAsk(false)} />}
   </div>;

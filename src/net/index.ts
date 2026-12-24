@@ -457,7 +457,8 @@ export function createNet(local: Sim, options: NetOptions = {}): Net {
     if (!g || g.conn !== n) return; // not introduced, or replaced by a newer connection
     switch (m.t) {
       case 'c':
-        for (const cmd of m.c) if (c.cmds.take(now()) && s.queue.length < 2000) s.queue.push([g.id, cmd]);
+        // A new shift clears the world of everybody, so that decision stays with the host.
+        for (const cmd of m.c) if (cmd.type !== 'newShift' && c.cmds.take(now()) && s.queue.length < 2000) s.queue.push([g.id, cmd]);
         break;
       case 'p': {
         const old = presence.get(g.id);
@@ -767,7 +768,7 @@ export function createNet(local: Sim, options: NetOptions = {}): Net {
     if (!s || !inLockstep()) return world === 'own' ? local.dispatch(cmd) : local.apply(cmd, me);
     const clean = normalizeLocal(cmd); // also refuses join and leave
     if (!clean) return INVALID;
-    if (s.kind === 'guest' && !s.synced) return BLOCKED;
+    if (s.kind === 'guest' && (!s.synced || clean.type === 'newShift')) return BLOCKED;
     const result = local.validate(clean, me);
     if (!result.ok) return result;
     if (s.kind === 'host') s.queue.push([me, clean]);

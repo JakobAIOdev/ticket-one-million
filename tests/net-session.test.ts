@@ -34,6 +34,13 @@ const online = (p: Peer): string[] => [...p.local.state.players.values()].filter
 const one = (list: Peer[], i = 0): Peer => { const p = list[i]; if (!p) throw new Error('missing peer'); return p; };
 
 describe.concurrent('sessions', { timeout: 15_000 }, () => {
+  it('only the host can start a new shift', async () => {
+    const { host, guests } = await party(1); const g = one(guests);
+    await until('guest is in the world', () => g.net.sim.state.players.size === 2);
+    expect(g.net.sim.dispatch({ type: 'newShift' })).toEqual({ ok: false, reason: 'blocked' });
+    host.stop(); g.stop();
+  });
+
   it('solo: applies at once, ticks at a fixed step, caps catch-up', () => {
     const p = peer(createFakeSim(1), { frames: false });
     expect(p.net.sim.me).toBe(LOCAL_PLAYER);
