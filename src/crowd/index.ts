@@ -8,6 +8,7 @@ import type { CrowdView, Quality, Sim, WorldView } from '@/shared/types';
 import { rng } from '@/world/kit';
 import { createActors, type Actor } from './actors';
 import { createBubbles } from './bubbles';
+import { createEventActors } from './events';
 import { createFinale } from './finale';
 import { createFx } from './fx';
 import { idAttribute, paintGeometry, realGeometry } from './geo';
@@ -179,7 +180,7 @@ export function createCrowd(ctx: RenderCtx, sim: Sim, world: WorldView): CrowdVi
       const a = actors.byId(id); if (!a || a.scale < 0.5) return false; out.x = a.x; out.y = actors.headY(a); out.z = a.z; return true;
     },
   };
-  const parts: Extra[] = [createFinale(ctx, sim, world), createBubbles(ctx, source)];
+  const parts: Extra[] = [createFinale(ctx, sim, world), createBubbles(ctx, source), createEventActors(ctx, sim, world, fx)];
 
   setRemaining(sim.state.remaining, true);
   return {

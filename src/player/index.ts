@@ -10,7 +10,7 @@
  * Stamp ring: the perfect zone is the end of the ring, t >= 1 - window.
  */
 import * as THREE from 'three';
-import type { RenderCtx } from '@/shared/render';
+import { PAL, type RenderCtx } from '@/shared/render';
 import {
   CELL, SPAWN, type AudioApi, type AvatarsView, type Cell, type Command, type CrowdView, type Dir, type EmoteId, type FailReason,
   type Item, type Machine, type MachineId, type MachinesView, type PlayerView, type Presence, type Settings, type Sim, type StampGrade,
@@ -18,6 +18,7 @@ import {
 } from '@/shared/types';
 import { MACHINES } from '@/content/machines';
 import { STEP, centerOf } from '@/shared/grid';
+import { EVENT_ROOM } from '@/crowd/events';
 import { COUNTER_ONE, FINALE_BASKET } from '@/crowd/finale';
 import { Input } from './input';
 import { playerHex } from './color';
@@ -65,6 +66,8 @@ export function createPlayer(
     ground: (x, z, feet) => machineGround(at, x, z, feet, world.groundHeight(x, z)),
     resolve(x, z, r, feet, out) {
       out.x = x; out.z = z;
+      const e = sim.state.event, room = e && !e.done ? EVENT_ROOM[e.id] : 0;
+      if (e && room > 0) { const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz), min = room + r; if (d < min) { out.x = d > 0.01 ? e.x + (dx / d) * min : e.x; out.z = d > 0.01 ? e.z + (dz / d) * min : e.z - min; } }
       for (let k = 0; k < 2; k++) {
         const c = world.collide(out.x, out.z, r); out.x = c.x; out.z = c.z;
         if (!resolveMachines(at, r, feet, world.groundHeight(out.x, out.z), out)) break;
@@ -85,7 +88,7 @@ export function createPlayer(
   camera.add(view.group);
   if (!camera.parent) scene.add(camera);
   camera.rotation.order = 'YXZ';
-  const throwing = createThrowing(ctx, heightAt), beacon = createBeacon(scene);
+  const throwing = createThrowing(ctx, heightAt), beacon = createBeacon(scene, PAL.stampRed), alert = createBeacon(scene, PAL.brass);
 
   // ---------- Interaction state ----------
   let ring: (Ring & { uid: number }) | null = null;
@@ -530,6 +533,8 @@ export function createPlayer(
       } else { action = null; ring = null; }
       const mark = sim.state.objective?.marker ?? null, on = mark ? under(mark.x, mark.z) : undefined;
       beacon.update(dt, input.enabled && mode === 'walk' ? mark : null, mark ? heightAt(mark.x, mark.z) + (on ? heightOf(on.def) + 1.5 : 2.6) : 0, body, yaw, settings.reducedMotion);
+      const ev = sim.state.event && !sim.state.event.done ? sim.state.event : null, jam = ev?.id === 'paperJam' ? under(ev.x, ev.z) : undefined;
+      alert.update(dt, input.enabled && mode === 'walk' ? ev : null, ev ? heightAt(ev.x, ev.z) + (jam ? heightOf(jam.def) + 1.5 : 2.9) : 0, body, yaw, settings.reducedMotion);
       if (!input.held.has('Mouse0')) lastSwept.x = NaN;
       throwing.update(dt, hand, hitTest, () => view.play('grab'));
 
@@ -547,7 +552,7 @@ export function createPlayer(
       input.endFrame();
     },
     dispose() {
-      offs.forEach((f) => f()); input.dispose(); throwing.dispose(); beacon.dispose(); machines.setGhost(null); machines.setHighlight(null);
+      offs.forEach((f) => f()); input.dispose(); throwing.dispose(); beacon.dispose(); alert.dispose(); machines.setGhost(null); machines.setHighlight(null);
       camera.remove(view.group); view.dispose();
     },
   };
