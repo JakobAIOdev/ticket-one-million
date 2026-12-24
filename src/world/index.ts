@@ -4,14 +4,24 @@ import type { RenderCtx } from '@/shared/render';
 import { WORLD_UNIFORMS, noiseTexture, type Part } from './kit';
 import { createLighting, type Lighting } from './lighting';
 import { createSky } from './sky';
+import { createOffice } from './office';
 import { createGround } from './ground';
+import { createScenery } from './scenery';
+import { createSkyline } from './skyline';
+import { createSigns } from './signs';
+import { createZoneRopes } from './zoneRopes';
 import { createClouds } from './clouds';
 export { createComposer, configureRenderer, type Composer } from './post';
 
 export interface WorldDeps { ctx: RenderCtx; sim: Sim; lighting: Lighting }
 type Factory = (d: WorldDeps) => Part;
 const PARTS: [string, Factory][] = [
+  ['office', createOffice],
   ['ground', createGround],
+  ['scenery', createScenery],
+  ['skyline', createSkyline],
+  ['signs', createSigns],
+  ['ropes', createZoneRopes],
 ];
 
 /** `opts.parts` limits what is built (dev pages only). */

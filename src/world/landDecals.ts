@@ -24,7 +24,7 @@ function paint(g: CanvasRenderingContext2D): void {
   at('seal', () => {
     g.translate(512, 512); const ring = (r: number, w: number, c: string) => { g.beginPath(); g.arc(0, 0, r, 0, 7); g.lineWidth = w; g.strokeStyle = c; g.stroke(); };
     ring(405, 180, blue); ring(500, 14, brass); ring(309, 12, brass);
-    g.fillStyle = css(0xf3e6c6); arcText(g, t('sign.paint.seal'), 405, 96, -1, 3.9); arcText(g, t('sign.paint.seal2'), 405, 96, 1, 1.9);
+    g.fillStyle = css(0xf3e6c6); arcText(g, t('sign.paint.seal'), 405, 88, -1, 3.3); arcText(g, t('sign.paint.seal2'), 405, 88, 1, 1.75);
     for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 392, 112, 17, 0, 7); g.fill(); }
     g.fillStyle = terra; for (let i = 0; i < 24; i++) { g.save(); g.rotate((i / 24) * Math.PI * 2); g.beginPath(); g.moveTo(-14, -292); g.lineTo(14, -292); g.lineTo(0, -245); g.fill(); g.restore(); }
     // rubber stamp emblem
@@ -78,7 +78,7 @@ export function createDecals(contacts: readonly [number, number, number, number,
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPp = position.xz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPp; uniform sampler2D uNoise;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        { float w = texture2D(uNoise, vPp * 0.23).g * 0.6 + texture2D(uNoise, vPp * 1.3).g * 0.4; if (vColor.r > 0.5) diffuseColor.a *= smoothstep(0.30, 0.52, w) * 0.75 + 0.25; }`); };
+        { float w = texture2D(uNoise, vPp * 0.23).g * 0.6 + texture2D(uNoise, vPp * 1.3).g * 0.4; if (vColor.r > 0.5) diffuseColor.a *= smoothstep(0.22, 0.46, w) * 0.6 + 0.4; }`); };
   m.customProgramCacheKey = () => 'land-decals';
   const mesh = new THREE.Mesh(g, m); mesh.receiveShadow = true; mesh.renderOrder = 1; mesh.name = 'decals';
   const off = onLang(() => { paint(ctx2); map.needsUpdate = true; });

@@ -29,7 +29,7 @@ export function sitePlan(): readonly Item[] {
 
   // landmarks
   put('fountain', FOUNTAIN.x, FOUNTAIN.z, 0, 1, FOUNTAIN.r); put('bandstand', BANDSTAND.x, BANDSTAND.z, Math.PI / 2, 1, BANDSTAND.r); put('statue', STATUE.x, STATUE.z, -Math.PI / 2, 1, 2.6);
-  put('formBed', 34, -78, 0, 1, 11, '0'); put('formBed', 60, -84, 0, 1, 11, '1'); put('formBed', -34, -80, 0, 1, 10.5, '2'); put('formBed', -60, -86, 0, 1, 11, '3');
+  put('formBed', 34, -72, 0, 1, 11, '0'); put('formBed', 60, -84, 0, 1, 11, '1'); put('formBed', -34, -76.2, 0, 0.78, 8.4, '2'); put('formBed', -60, -86, 0, 1, 11, '3');
   put('stack', 86, -74, -0.5, 1, 6); put('bigStamp', -86, -76, 0.55, 1, 6);
   // kiosks
   put('kiosk', 27, 58.5, Math.PI, 1, 3.2, 'forms'); put('kiosk', -27, 58.5, Math.PI, 1, 3.2, 'ink'); put('kiosk', 92.5, 22, -Math.PI / 2, 1, 3.2, 'tickets'); put('kiosk', -92.5, -22, Math.PI / 2, 1, 3.2, 'lost');
