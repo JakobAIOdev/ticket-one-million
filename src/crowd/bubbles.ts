@@ -6,13 +6,9 @@ import * as THREE from 'three';
 import { onLang, register, t } from '@/shared/i18n';
 import type { RenderCtx } from '@/shared/render';
 import { rng } from '@/world/kit';
+import type { BubbleSource } from './types';
 
-export interface BubbleSource {
-  /** Fills out with up to n people around (x, z) within r; returns how many. */
-  nearby(x: number, z: number, r: number, n: number, out: { id: number; x: number; y: number; z: number }[]): number;
-  /** Top of the head, false when the person is gone. */
-  head(id: number, out: { x: number; y: number; z: number }): boolean;
-}
+export type { BubbleSource };
 
 register('en', {
   'bark.fallback.1': 'What are we queueing for, again?',
