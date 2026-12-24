@@ -381,7 +381,8 @@ export function createPlayer(
     if (input.pressed.has('Space')) body.jumpBuffer = 0.13;
     mi.fwd = input.axis('KeyS', 'KeyW', 'ArrowDown', 'ArrowUp'); mi.side = input.axis('KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight');
     mi.sprint = input.held.has('ShiftLeft') || input.held.has('ShiftRight'); mi.jumpHeld = input.held.has('Space'); mi.yaw = yaw;
-    stats.walkSpeed = clamp(sim.state.player.walkSpeed, 1, 20); stats.jumpHeight = clamp(sim.state.player.jump, 0.3, 5);
+    stats.walkSpeed = clamp(sim.state.player.walkSpeed, 1, 20); 
+    stats.jumpHeight = clamp(sim.state.player.jump ** 2 / 24, 0.3, 5); // the stat is a take-off speed
     if (ride) { updateRide(dt); return; }
     if (eject) { // a machine was built on our feet: glide out next to it
       const k = 1 - Math.exp(-14 * dt); body.x += (eject.x - body.x) * k; body.z += (eject.z - body.z) * k; body.vx = body.vz = 0;
@@ -428,7 +429,7 @@ export function createPlayer(
     }
     if (mode !== 'build') for (let i = 0; i < 5; i++) if (input.pressed.has(`Digit${i + 1}`)) emote(EMOTES[i]!);
     if (input.pressed.has('KeyF') && shoveWait <= 0) {
-      shoveWait = 0.45; view.play('shove'); audio.play('shove');
+      shoveWait = 0.6; view.play('shove'); audio.play('shove');
       const p = crowd.pickPerson(eye, look, sim.state.player.reach);
       if (p) { push.x = look.x; push.z = look.z; crowd.hitPerson(p.id, push, 'shoved'); send({ type: 'shove' }); }
     }
