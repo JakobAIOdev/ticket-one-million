@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'preact';
 import { signal } from '@preact/signals';
-import { useEffect, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { t } from '@/shared/i18n';
 import { cleanName } from '@/net/protocol';
 import { PLAYER_COLORS } from '@/shared/render';
@@ -31,14 +31,14 @@ export function CoopScreen() {
   const [bad, setBad] = useState<'url' | 'room' | null>(null);
   const [ask, setAsk] = useState(false); const [edit, setEdit] = useState(false);
   const patch = (p: Partial<CoopPrefs>) => { const n = { ...prefs, ...p }; setPrefs(n); savePrefs(store, n); setBad(null); };
-  useEffect(() => { if (!net.error) setEdit(false); }, [net.error]);
 
   const start = () => {
     ui.audio.unlock();
     const url = prefs.url.trim() || standardUrl(), name = prefs.name.trim() || t('ui.scr.coop.namePlaceholder');
-    if (!validUrl(url)) { setBad('url'); ui.play('deny'); return; }
+    if (!validUrl(url)) { setEdit(true); setBad('url'); ui.play('deny'); return; }
+    setEdit(false);
     if (tab === 'host') { ui.host.net.host(url, name, PLAYER_COLORS[prefs.color]!).catch(() => { /* shown through status and error */ }); return; }
-    const room = validRoom(roomInput.value); if (!room) { setBad('room'); ui.play('deny'); return; }
+    const room = validRoom(roomInput.value); if (!room) { setEdit(true); setBad('room'); ui.play('deny'); return; }
     ui.host.net.join(url, room, name, PLAYER_COLORS[prefs.color]!).catch(() => { /* same */ });
   };
   const leave = () => { setAsk(false); ui.host.net.leave(); };
