@@ -240,7 +240,9 @@ describe.concurrent('sessions', { timeout: 15_000 }, () => {
     expect(b.net.sim.me).toBe(me);
     const c = peer(createFakeSim(77), { ...FAST, storage: b.storage });
     await c.net.join(url, b.net.room ?? '', 'C', 2);
-    expect(c.net.sim.me).toBe(`${me}-2`);
+    // Same browser, but another room: the old id means nothing here.
+    expect(c.net.sim.me).toMatch(/^p-[a-z0-9]{8}$/);
+    expect(c.net.sim.me).not.toBe(me);
     b.net.leave();
     expect([b.net.world, b.net.sim.me]).toEqual(['own', LOCAL_PLAYER]);
 
