@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { PLAYER_COLORS, type RenderCtx } from '@/shared/render';
 import {
   CELL, SPAWN, type AudioApi, type AvatarsView, type Cell, type Command, type CrowdView, type Dir, type EmoteId,
-  type Item, type MachineId, type MachinesView, type PlayerView, type Presence, type Settings, type Sim, type StampGrade,
+  type Item, type Machine, type MachineId, type MachinesView, type PlayerView, type Presence, type Settings, type Sim, type StampGrade,
   type Target, type WorldView,
 } from '@/shared/types';
 import { MACHINES } from '@/content/machines';
@@ -83,6 +83,7 @@ export function createPlayer(
   // ---------- Interaction state ----------
   let ring: (Ring & { uid: number }) | null = null;
   let ringPublic: { t: number; window: number } | null = null; const ringOut = { t: 0, window: 0 };
+  let late: { uid: number; grade: StampGrade; left: number } | null = null;
   let hold: { uid: number; act: PlayerAction; rep: Repeat } | null = null;
   let aim: number | null = null;
   let shoveWait = 0, emoteId: EmoteId | null = null, emoteLeft = 0, shake = 0;
@@ -112,12 +113,11 @@ export function createPlayer(
       if (e.reason === 'take' || e.reason === 'receive') view.play('grab');
       else if (e.reason !== 'throw') view.play('put');
     }),
-    sim.on('stamped', (e) => { if (e.player === sim.me) view.play(e.grade === 'perfect' ? 'stampPerfect' : e.grade === 'ok' ? 'stampOk' : 'stampMiss'); }),
     sim.on('built', (e) => {
       if (e.player !== sim.me) return;
       view.play('build');
       const m = sim.state.machines.get(e.uid);
-      if (!m || !LINKABLE.has(m.def) || m.link !== null) return;
+      if (!m || !LINKABLE.has(m.def) || m.def === 'tunnel' || m.link !== null) return; // tunnels pair up by themselves
       const from = linkFrom !== null ? sim.state.machines.get(linkFrom) : undefined;
       if (from && from.uid !== m.uid && can({ type: 'link', uid: from.uid, to: m.uid })) { send({ type: 'link', uid: from.uid, to: m.uid }); view.play('link'); linkFrom = null; }
       else {
@@ -154,8 +154,8 @@ export function createPlayer(
     const range = mode === 'link' ? FAR_RANGE : mode === 'demolish' ? BUILD_RANGE : reach;
     const hit = machines.pick(eye, look, range);
     if (mode !== 'walk') return hit ? { kind: 'machine', uid: hit.uid, distance: hit.distance } : null;
-    if (s.event && !s.event.done) { const d = nearPoint(s.event.x, s.event.z, reach + 1.5); if (d !== null) return { kind: 'event', distance: d }; }
-    if (s.finale !== 'none' && s.finale !== 'done' && s.finale !== 'ending' && s.objective?.marker) {
+    if (s.event && !s.event.done && can({ type: 'eventAction' })) { const d = nearPoint(s.event.x, s.event.z, reach + 1.5); if (d !== null) return { kind: 'event', distance: d }; }
+    if (s.finale !== 'none' && s.finale !== 'done' && s.finale !== 'ending' && s.objective?.marker && can({ type: 'finaleAction', grade: 'ok' })) {
       const d = nearPoint(s.objective.marker.x, s.objective.marker.z, reach + 1.5); if (d !== null) return { kind: 'finale', distance: d };
     }
     let best: Target = hit ? { kind: 'machine', uid: hit.uid, distance: hit.distance } : null;
@@ -177,16 +177,31 @@ export function createPlayer(
     if (forceTake && take) return 'take';
     if (free() > 0 && can({ type: 'put', uid: m.uid, max: 1 })) return 'put';
     if (take) return 'take';
-    if (MACHINES[m.def].manual && can({ type: 'operate', uid: m.uid, grade: 'ok' })) return 'operate';
+    if (MACHINES[m.def].manual && canOperate(m)) return 'operate';
     if (m.def === 'slide' || m.def === 'peopleCannon') return 'ride';
     return null;
   }
 
+  /** The sim pauses briefly after each manual cycle; the next ring may already run meanwhile. */
+  function canOperate(m: Machine): boolean {
+    const r = sim.validate({ type: 'operate', uid: m.uid, grade: 'ok' }, sim.me), d = MACHINES[m.def];
+    return r.ok || (r.reason === 'blocked' && d.category !== 'fun' && m.status !== 'jammed' && !late && (!d.consumes || m.input.length > 0) && m.output.length < d.bufferOut);
+  }
   function finishRing(grade: StampGrade, uid: number): void {
     if (grade === 'miss') { audio.play('stampMiss'); view.play('stampMiss'); return; } // starts over, costs only the swing
     const m = uid >= 0 ? sim.state.machines.get(uid) : undefined;
-    if (uid < 0) send({ type: 'finaleAction', grade });
-    else if (m && send({ type: 'operate', uid, grade }) && MACHINES[m.def].category !== 'stamp') view.play('press');
+    // The own hand moves at once; in co-op the result follows a few ticks later.
+    const slam = grade === 'perfect' ? 'stampPerfect' : 'stampOk';
+    if (uid < 0) { if (send({ type: 'finaleAction', grade })) view.play(slam); return; }
+    if (!m) return;
+    view.play(MACHINES[m.def].category === 'stamp' ? slam : 'press');
+    const r = sim.dispatch({ type: 'operate', uid, grade });
+    if (!r.ok && r.reason === 'blocked') late = { uid, grade, left: 2 }; // a very quick perfect: deliver it as soon as the sim is ready
+  }
+  function deliverLate(dt: number): void {
+    if (!late) return;
+    late.left -= dt; const r = sim.dispatch({ type: 'operate', uid: late.uid, grade: late.grade });
+    if (r.ok || r.reason !== 'blocked' || late.left <= 0) late = null;
   }
 
   function interact(dt: number): void {
@@ -195,7 +210,8 @@ export function createPlayer(
     if (ring) {
       const uid = target?.kind === 'machine' ? target.uid : target?.kind === 'finale' ? -1 : null;
       const res = ring.uid !== uid ? 'cancel' : stepRing(ring, dt, held, click);
-      if (res) { const u = ring.uid; ring = null; if (res !== 'cancel') finishRing(res, u); }
+      input.pressed.delete('Mouse0'); // this click belonged to the ring, it must not throw as well
+      if (res) { const u = ring.uid; ring = null; if (res !== 'cancel') { finishRing(res, u); if (hold) hold.rep.wait = 0; } }
       if (ring || !held) return;
     }
     action = actionFor(target, force);
@@ -236,9 +252,15 @@ export function createPlayer(
   }
 
   // ---------- Throwing ----------
+  /** Stamped forms go first: they are what people want. The sim picks in the same order. */
+  function nextThrow(): Item | null {
+    const items = carry(); let any: Item | null = null;
+    for (let i = items.length - 1; i >= 0; i--) { const it = items[i]!; if (throwing.isFlying(it.id)) continue; if (it.kind === 'stamped') return it; any ??= it; }
+    return any;
+  }
   function throwInput(dt: number): void {
     if (ring) { aim = null; throwing.hide(); return; }
-    if (input.pressed.has('Mouse0') && free() > 0) aim = 0;
+    if (input.pressed.has('Mouse0') && free() > 0 && !input.held.has('KeyE')) aim = 0; // a late click while stamping is no throw
     if (aim === null) return;
     const power = sim.state.player.throwPower;
     if (input.held.has('Mouse0')) {
@@ -246,7 +268,7 @@ export function createPlayer(
       if (aim > 0.14) throwing.preview(hand, yaw, pitch, power, aim, body.vx, body.vz);
       return;
     }
-    const it = carry()[free() - 1];
+    const it = nextThrow();
     if (it && throwing.throw(it, hand, yaw, pitch, power, aim, body.vx, body.vz)) { view.play('throw'); audio.play('throw'); }
     aim = null; throwing.hide();
   }
@@ -301,7 +323,7 @@ export function createPlayer(
       else if (send({ type: 'move', uid: moving, x: c.x, y: c.y, dir })) { view.play('build'); setMode('walk'); return; }
       else deny();
     }
-    const valid = sim.canBuild(def, gx, gy, gd, moving ?? undefined).ok || (line && def !== 'rope' && beltAt(gx, gy) !== undefined);
+    const valid = (moving === null ? can({ type: 'build', def, x: gx, y: gy, dir: gd }) : sim.canBuild(def, gx, gy, gd, moving).ok) || (line && def !== 'rope' && beltAt(gx, gy) !== undefined);
     if (!ghostOn || ghost.def !== def || ghost.x !== gx || ghost.y !== gy || ghost.dir !== gd || ghost.valid !== valid) {
       ghost.def = def; ghost.x = gx; ghost.y = gy; ghost.dir = gd; ghost.valid = valid; ghostOn = true; machines.setGhost(ghost);
     }
@@ -484,6 +506,7 @@ export function createPlayer(
       const color = sim.state.players.get(sim.me)?.color ?? viewColor; // changes when joining a room
       if (color !== viewColor) { viewColor = color; camera.remove(view.group); view.dispose(); view = makeView(color); camera.add(view.group); }
 
+      deliverLate(dt);
       target = findTarget();
       view.muzzle(hand);
       if (input.active && !ride) {
@@ -498,7 +521,7 @@ export function createPlayer(
       if (hl !== highlighted) { highlighted = hl; machines.setHighlight(hl); }
       if (ring) { ringOut.t = ring.t; ringOut.window = ring.window; ringPublic = ringOut; } else ringPublic = null;
 
-      const n = free(), items = carry(); shown.length = 0; for (let i = 0; i < n; i++) shown.push(items[i]!);
+      shown.length = 0; for (const it of carry()) if (!throwing.isFlying(it.id)) shown.push(it);
       const c = Math.cos(yaw), s = Math.sin(yaw);
       vi.vx = body.vx * c - body.vz * s; vi.vz = body.vx * s + body.vz * c; vi.vy = body.vy; vi.grounded = body.grounded;
       vi.yawRate = dt > 0 ? (yaw - lastYaw) / dt : 0; vi.pitchRate = dt > 0 ? (pitch - lastPitch) / dt : 0; lastYaw = yaw; lastPitch = pitch;

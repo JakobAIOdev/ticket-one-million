@@ -6,7 +6,7 @@ import { stepShot, throwVelocity, type Shot } from './logic';
 import { createCarryStack } from './kit/stack';
 import type { CarryStack } from './kit/types';
 
-interface Flight { stack: CarryStack; shot: Shot; state: 'free' | 'fly' | 'back'; k: number; fx: number; fy: number; fz: number; spin: number }
+interface Flight { id: number; stack: CarryStack; shot: Shot; state: 'free' | 'fly' | 'back'; k: number; fx: number; fy: number; fz: number; spin: number }
 const MAX_FLIGHTS = 10;
 /** Asked for every flown segment. 'pass' flies on, 'used' means the item found a taker, 'back' that nobody wanted it. */
 export type HitTest = (ox: number, oy: number, oz: number, nx: number, ny: number, nz: number, dist: number, landed: boolean) => 'pass' | 'used' | 'back';
@@ -33,7 +33,7 @@ export function createThrowing(ctx: { scene: THREE.Scene }, height: (x: number, 
     const f = flights.find((f) => f.state === 'free'); if (f) return f;
     if (flights.length >= MAX_FLIGHTS) return null;
     const stack = createCarryStack({ maxHeight: 0.4, scale: 0.9 }); stack.group.visible = false; ctx.scene.add(stack.group);
-    const n: Flight = { stack, state: 'free', k: 0, fx: 0, fy: 0, fz: 0, spin: 0, shot: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0 } };
+    const n: Flight = { id: -1, stack, state: 'free', k: 0, fx: 0, fy: 0, fz: 0, spin: 0, shot: { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0 } };
     flights.push(n); return n;
   };
   const aimShot = (s: Shot, from: THREE.Vector3, yaw: number, pitch: number, power: number, charge: number, vx: number, vz: number): void => {
@@ -43,10 +43,11 @@ export function createThrowing(ctx: { scene: THREE.Scene }, height: (x: number, 
   return {
     /** Items that left the hand but still belong to the player's carry in the sim. */
     get airborne(): number { let n = 0; for (const f of flights) if (f.state !== 'free') n++; return n; },
+    isFlying(id: number): boolean { for (const f of flights) if (f.state !== 'free' && f.id === id) return true; return false; },
     throw(item: Item, from: THREE.Vector3, yaw: number, pitch: number, power: number, charge: number, vx: number, vz: number): boolean {
       const f = get(); if (!f) return false;
       aimShot(f.shot, from, yaw, pitch, power, charge, vx, vz);
-      f.state = 'fly'; f.k = 0; f.spin = yaw; f.stack.setItems([item]); f.stack.group.visible = true; f.stack.group.position.copy(from);
+      f.id = item.id; f.state = 'fly'; f.k = 0; f.spin = yaw; f.stack.setItems([item]); f.stack.group.visible = true; f.stack.group.position.copy(from);
       return true;
     },
     update(dt: number, hand: THREE.Vector3, test: HitTest, onBack: () => void): void {
@@ -75,9 +76,9 @@ export function createThrowing(ctx: { scene: THREE.Scene }, height: (x: number, 
     preview(from: THREE.Vector3, yaw: number, pitch: number, power: number, charge: number, vx: number, vz: number): void {
       aimShot(sim, from, yaw, pitch, power, charge, vx, vz);
       let n = 0; const step = 0.06;
-      stepShot(sim, step * ((time * 1.2) % 1));
+      stepShot(sim, 0.13 + step * ((time * 1.2) % 1)); // the first dots would fill the view
       while (n < DOTS && sim.y >= height(sim.x, sim.z) + 0.03) {
-        m4.compose(p3.set(sim.x, sim.y, sim.z), q.identity(), s3.setScalar(1.2 - 0.75 * (n / DOTS))); dots.setMatrixAt(n++, m4); stepShot(sim, step);
+        m4.compose(p3.set(sim.x, sim.y, sim.z), q.identity(), s3.setScalar(0.35 + 0.65 * Math.min(1, n / 8))); dots.setMatrixAt(n++, m4); stepShot(sim, step);
       }
       dots.count = n; dots.visible = n > 0; dots.instanceMatrix.needsUpdate = true;
       ring.visible = n < DOTS; ring.position.set(sim.x, height(sim.x, sim.z) + 0.06, sim.z); ring.scale.setScalar(1 + Math.sin(time * 9) * 0.08);
