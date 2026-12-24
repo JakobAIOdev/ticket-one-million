@@ -172,6 +172,8 @@ const VERT = /* glsl */ `
     float lean = (planted ? 0.0 : 0.028 * sin(T * 0.55) + 0.012 * sin(T * 1.3)) * idle + walk * 0.07 * sin(wph);
     p *= vec3(W, H, W); p.x += lean * p.y; p.y += abs(sin(wph)) * walk * 0.045 * float(!planted);
     p.y *= squash; p.xz *= 1.0 / sqrt(max(0.2, squash)); p *= d4.x;
+    // cheat: people on the ramp grow with distance, so the spiral queue stays readable from the plaza
+    if (!dyn) p *= 1.0 + 0.95 * smoothstep(0.3, 3.0, t0.y) * smoothstep(50.0, 130.0, distance(uEye, t0.xyz));
     vec3 c = vec3(0.0, 0.78 * H, 0.0); if (dyn) { p -= c; turnX(p, d3.x); turnX(n, d3.x); turnZ(p, d3.y); turnZ(n, d3.y); p += c; }
     p.y += hop; p.z += stepFwd;
     #ifdef CROWD_DEPTH
