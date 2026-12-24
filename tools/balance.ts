@@ -51,6 +51,11 @@ export function play(seed: number, players = 1, limitHours = 6, onSave?: (name: 
   const part = (uid: number): Part => { const m = s().machines.get(uid)!; return { def: m.def, level: m.level }; };
   const plan = (l: Line): LinePlan => ({ parts: l.uids.map(part), n: l.belts.length, belt: l.belts.length ? l.belts.map(part).reduce((a, b) => (a.def === 'belt' && b.def === 'fastBelt') || (a.def === b.def && a.level < b.level) ? a : b) : { def: 'belt', level: 1 } });
   const world = (): World => {
+    // In co-op somebody else may have pulled down a piece in the meantime.
+    const there = (u: number) => s().machines.has(u);
+    for (const l of lines) if (!l.uids.every(there) || !l.belts.every(there)) { l.uids = l.uids.filter(there); l.belts = l.belts.filter(there); }
+    for (let i = lines.length - 1; i >= 0; i--) if (!lines[i]!.uids.length) lines.splice(i, 1);
+    for (let i = hubs.length - 1; i >= 0; i--) if (!there(hubs[i]!.counter)) hubs.splice(i, 1);
     const inLine = new Set([...lines.flatMap((l) => [...l.uids, ...l.belts, ...l.routing]), ...hubs.map((h) => h.counter)]);
     return { mods: computeMods(s()), lines: lines.map(plan), hubs: hubs.map((h) => part(h.counter)), aux: [...s().machines.values()].filter((m) => !inLine.has(m.uid) && !MACHINES[m.def].manual && m.def !== 'foldingTable').map((m) => part(m.uid)), chapter: s().chapter, remaining: s().remaining, hand: handWork > 0 ? handShare() * handRate(computeMods(s())) : 0, interns: s().interns.length };
   };
@@ -149,6 +154,7 @@ export function play(seed: number, players = 1, limitHours = 6, onSave?: (name: 
     const h = [...hubs].sort((p, q) => load(p) - load(q))[0], uid = l.uids[l.uids.length - 1]!; if (h) cmd(a, { type: 'link', uid, to: h.tube });
   }
   function* tearDown(a: Agent, l: Line): Generator<number, void> {
+    if (!lines.includes(l)) return;
     lines.splice(lines.indexOf(l), 1); for (const uid of [...l.uids, ...l.routing, ...l.belts]) { yield* walkTo(a, uid); cmd(a, { type: 'demolish', uid }); yield 0.4; } cmd(a, { type: 'dropCarry' });
   }
   function* buildLine(a: Agent, stages: Stage[], tp: Template, at: { col: number; south: number }): Generator<number, void> {
