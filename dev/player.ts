@@ -1,15 +1,18 @@
 /**
  * Test yard for the controller: real sim, plus the real world, machines and crowd when they exist, otherwise simple stand-ins.
- * URL: ?plain uses the stand-ins for world, machines and crowd. ?m=belt starts in build mode. window.__dev exposes everything.
+ * URL: ?host=ws://localhost:8791&name=Ada&color=1 opens a co-op room, ?join=A38-KLM&url=ws://localhost:8791 joins one.
+ * ?plain uses the stand-ins for world, machines and crowd. ?m=belt starts in build mode. window.__dev exposes everything.
  */
 import * as THREE from 'three';
 import { createPlayer } from '@/player';
+import { createNet } from '@/net';
+import { createAvatars } from '@/net/avatars';
 import { heightOf } from '@/player/solids';
 import { MACHINES } from '@/content/machines';
 import { centerOf, footprint } from '@/shared/grid';
 import { FEEDER } from '@/shared/queuePath';
 import { mat, PAL, type RenderCtx } from '@/shared/render';
-import { CELL, SIM_DT, type AudioApi, type AvatarsView, type CrowdView, type MachineId, type MachinesView, type Settings, type Sim, type WorldView } from '@/shared/types';
+import { CELL, type AudioApi, type CrowdView, type MachineId, type MachinesView, type Settings, type Sim, type WorldView } from '@/shared/types';
 
 const q = new URLSearchParams(location.search), plain = q.has('plain');
 const mods = import.meta.glob(['/src/sim/index.ts', '/src/world/index.ts', '/src/machines/index.ts', '/src/crowd/index.ts']);
@@ -58,11 +61,11 @@ function capsuleCrowd(): CrowdView {
 }
 const createSim = await load<(seed?: number) => Sim>('sim', 'createSim');
 if (!createSim) { hud.textContent = 'src/sim is not there yet'; throw new Error('no sim'); }
-const sim = createSim(1);
+const net = createNet(createSim(1)), sim = net.sim;
 const world = (await load<(c: RenderCtx, s: Sim) => WorldView>('world', 'createWorld'))?.(ctx, sim) ?? flatWorld();
 const machines = (await load<(c: RenderCtx, s: Sim) => MachinesView>('machines', 'createMachines'))?.(ctx, sim) ?? boxMachines(sim);
 const crowd = (await load<(c: RenderCtx, s: Sim, w: WorldView) => CrowdView>('crowd', 'createCrowd'))?.(ctx, sim, world) ?? capsuleCrowd();
-const avatars: AvatarsView = { pick: () => null, update() {}, dispose() {} };
+const avatars = createAvatars(ctx, net, world);
 const sounds: string[] = [];
 const audio: AudioApi = { unlock() {}, setSettings() {}, update() {}, play(id) { sounds.push(id); if (sounds.length > 200) sounds.shift(); } };
 const player = createPlayer(ctx, sim, world, machines, crowd, avatars, audio, canvas);
@@ -70,15 +73,18 @@ const settings: Settings = { lang: 'en', quality: 'medium', master: 1, music: 1,
 player.setSettings(settings);
 const size = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; addEventListener('resize', size); size();
 const start = q.get('m') as MachineId | null; if (start && MACHINES[start]) player.startBuild(start);
-let last = performance.now(), acc = 0;
+const who = q.get('name') ?? 'Clerk', color = Number(q.get('color') ?? 0);
+if (q.get('host')) await net.host(q.get('host')!, who, color); else if (q.get('join')) await net.join(q.get('url')!, q.get('join')!, who, color);
+let last = performance.now(), sendIn = 0;
 const frame = (now: number) => {
-  const dt = Math.min(0.1, (now - last) / 1000); last = now; acc += dt; while (acc >= SIM_DT) { sim.tick(SIM_DT); acc -= SIM_DT; }
-  const a = acc / SIM_DT; world.update(dt, a); player.update(dt, a); machines.update(dt, a); crowd.update(dt, a); renderer.render(scene, camera);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const a = net.advance(dt); world.update(dt, a); player.update(dt, a); avatars.update(dt, a);
+  sendIn -= dt; if (sendIn <= 0) { sendIn = 1 / 15; net.sendPresence(player.presence()); } machines.update(dt, a); crowd.update(dt, a); renderer.render(scene, camera);
   const p = player.position, r = player.stampRing;
   ringEl.style.display = r ? 'block' : 'none';
   if (r) ringEl.style.background = `conic-gradient(#d9a63a ${r.t * 360}deg,#fbf5e4aa 0 ${(1 - r.window) * 360}deg,#7fae3e 0)`;
-  hud.textContent = `${p.x.toFixed(1)} ${p.y.toFixed(2)} ${p.z.toFixed(1)}  mode ${player.mode}  locked ${player.locked}\ntarget ${JSON.stringify(player.target)}\naction ${player.action}  carry ${sim.state.players.get(sim.me)!.carry.map((i) => i.kind[0]).join('')}\nmoney ${Math.floor(sim.state.money)}  left ${sim.state.remaining}`;
+  hud.textContent = `${p.x.toFixed(1)} ${p.y.toFixed(2)} ${p.z.toFixed(1)}  mode ${player.mode}  locked ${player.locked}\ntarget ${JSON.stringify(player.target)}\naction ${player.action}  carry ${sim.state.players.get(sim.me)!.carry.map((i) => i.kind[0]).join('')}\nmoney ${Math.floor(sim.state.money)}  left ${sim.state.remaining}\n${net.status} ${net.room ?? ''} ${Math.round(net.pingMs)} ms, ${net.presence.size} others`;
   requestAnimationFrame(frame);
 };
 requestAnimationFrame(frame);
-Object.assign(window, { __dev: { sim, player, world, machines, crowd, camera, sounds, renderer } });
+Object.assign(window, { __dev: { net, sim, player, world, machines, crowd, camera, sounds, renderer } });

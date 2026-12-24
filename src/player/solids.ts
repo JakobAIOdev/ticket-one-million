@@ -9,11 +9,14 @@ export type MachineLookup = (x: number, y: number) => Machine | undefined;
 export const FLAT: Partial<Record<MachineId, number>> = {
   belt: 0.42, fastBelt: 0.42, rope: 0, walkway: 0.3, trampoline: 0.5, bouncyCastle: 0.5,
 };
-/** Rough heights of solid machines; one can stand on them after a flight. */
+/** Heights of solid machines, as their models have them (tests/player-heights.test.ts); one can stand on them after a flight. */
 const TALL: Partial<Record<MachineId, number>> = {
-  wasteBin: 0.9, handPress: 1.2, stampDesk: 0.95, foldingTable: 0.85, splitter: 0.8, merger: 0.8, tunnel: 0.95,
-  storage: 1.5, coffeeMachine: 1.4, plant: 1.2, officeCat: 0.8, gong: 1.8, confettiCannon: 1.1, elevatorMusic: 1.5,
-  windmill: 5, pulpPlant: 4, megaCounter: 4, peopleCannon: 2.6, fileFurnace: 3.5, slide: 3, driveIn: 3,
+  wasteBin: 1.7, paperTree: 4.5, paperMill: 2.9, pulpPlant: 4, handPress: 1.5, printer: 2.5, rotaryPress: 4,
+  stampDesk: 1.7, stampBot: 2.5, stampHammer: 4.2, stampCarousel: 4.6, laminator: 2.9, binder: 2.1, goldSealer: 3.5,
+  copier: 2, splitter: 1, merger: 1.1, tunnel: 1.5, tubeMail: 3.7, formCannon: 2.4, storage: 2.5, foldingTable: 1.8,
+  counter: 3.2, doubleCounter: 3.8, driveIn: 4.4, megaCounter: 5.2, slide: 4, peopleCannon: 3.4, hamsterWheel: 2.4,
+  windmill: 4.9, fileFurnace: 4.1, internOffice: 3.1, coffeeMachine: 2, plant: 1.5, officeCat: 1.4,
+  elevatorMusic: 2.3, brassBand: 2.9, confettiCannon: 1.5, pigeonLoft: 3.3, gong: 2,
 };
 export const heightOf = (id: MachineId): number => FLAT[id] ?? TALL[id] ?? 2;
 export const isFlat = (id: MachineId): boolean => FLAT[id] !== undefined;

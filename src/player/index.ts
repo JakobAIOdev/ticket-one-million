@@ -18,6 +18,7 @@ import {
 } from '@/shared/types';
 import { MACHINES } from '@/content/machines';
 import { STEP, centerOf } from '@/shared/grid';
+import { COUNTER_ONE, FINALE_BASKET } from '@/crowd/finale';
 import { Input } from './input';
 import { createBody, launch, speedForRange, stepBody, type MoveEnv, type MoveInput, type MoveResult } from './movement';
 import { heightOf, isFlat, isStuck, machineDrift, machineGround, nearestFree, resolveMachines } from './solids';
@@ -144,8 +145,8 @@ export function createPlayer(
   const eye = new THREE.Vector3(), look = new THREE.Vector3(), hand = new THREE.Vector3(), aimAt = { x: 0, z: 0 };
 
   // ---------- Targeting ----------
-  const nearPoint = (x: number, z: number, reach: number): number | null => {
-    const y = world.groundHeight(x, z) + 1.1, dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, d = Math.hypot(dx, dy, dz);
+  const nearPoint = (x: number, z: number, reach: number, up = 1.1): number | null => {
+    const y = world.groundHeight(x, z) + up, dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, d = Math.hypot(dx, dy, dz);
     return d < reach && (dx * look.x + dy * look.y + dz * look.z) / Math.max(0.01, d) > (d < 1.6 ? 0.5 : 0.86) ? d : null;
   };
   function findTarget(): Target {
@@ -155,8 +156,9 @@ export function createPlayer(
     const hit = machines.pick(eye, look, range);
     if (mode !== 'walk') return hit ? { kind: 'machine', uid: hit.uid, distance: hit.distance } : null;
     if (s.event && !s.event.done && can({ type: 'eventAction' })) { const d = nearPoint(s.event.x, s.event.z, reach + 1.5); if (d !== null) return { kind: 'event', distance: d }; }
-    if (s.finale !== 'none' && s.finale !== 'done' && s.finale !== 'ending' && s.objective?.marker && can({ type: 'finaleAction', grade: 'ok' })) {
-      const d = nearPoint(s.objective.marker.x, s.objective.marker.z, reach + 1.5); if (d !== null) return { kind: 'finale', distance: d };
+    if (s.finale !== 'none' && s.finale !== 'done' && s.finale !== 'ending' && can({ type: 'finaleAction', grade: 'ok' })) {
+      const d = nearPoint(FINALE_BASKET.x, FINALE_BASKET.z, reach + 2, FINALE_BASKET.y) ?? nearPoint(COUNTER_ONE.x, COUNTER_ONE.z, reach + 4, COUNTER_ONE.y);
+      if (d !== null) return { kind: 'finale', distance: d };
     }
     let best: Target = hit ? { kind: 'machine', uid: hit.uid, distance: hit.distance } : null;
     const a = avatars.pick(eye, look, reach); if (a && (!best || a.distance < best.distance)) best = { kind: 'player', id: a.id, distance: a.distance };
@@ -278,8 +280,9 @@ export function createPlayer(
     o3.set(ox, oy, oz); d3.set(nx, ny, nz); push.x = nx; push.z = nz;
     const p = crowd.pickPerson(o3, d3, dist + 0.35);
     if (p) {
-      const ok = send({ type: 'throwHit', people: 1 });
-      crowd.hitPerson(p.id, push, ok ? 'served' : 'shoved'); return ok ? 'used' : 'back';
+      // The crowd wants to know who was hit before the sim reports them as served.
+      const ok = can({ type: 'throwHit', people: 1 }); crowd.hitPerson(p.id, push, ok ? 'served' : 'shoved');
+      return ok && send({ type: 'throwHit', people: 1 }) ? 'used' : 'back';
     }
     const a = avatars.pick(o3, d3, dist + 0.2);
     if (a) return send({ type: 'give', to: a.id, max: 1 }) ? 'used' : 'back';
@@ -376,18 +379,17 @@ export function createPlayer(
     ride.t += dt;
     const s = STEP[m.dir]!, c = centerOf(MACHINES[m.def], m.x, m.y, m.dir), base = world.groundHeight(c.x, c.z);
     body.vx = body.vy = body.vz = 0; body.grounded = false;
-    if (ride.kind === 'slide') {
-      const k = Math.min(1, ride.t / 1.1), e = k * k, len = MACHINES.slide.h * CELL * 0.5 - 0.4, up = Math.min(1, ride.t / 0.25);
-      body.x = c.x + s.x * (e * 2 - 1) * len; body.z = c.z + s.y * (e * 2 - 1) * len;
-      body.y = base + heightOf('slide') * (1 - e) * up + 0.25;
-      if (k >= 1) { ride = null; launch(body, s.x * 9, 5, s.y * 9); audio.play('jump'); }
-    } else {
-      const top = heightOf('peopleCannon'), k = Math.min(1, ride.t / 0.9);
-      body.x = c.x - s.x * k * 0.4; body.z = c.z - s.y * k * 0.4; body.y = base + top - 1.2 * Math.sin(k * Math.PI * 0.5) + 0.3;
+    if (ride.kind === 'slide') { // up the ladder, sit down, off we go; numbers follow the model in src/machines/models/flow.ts
+      const climb = 0.35, k = clamp((ride.t - climb) / 1.0, 0, 1), e = k * k, up = clamp(ride.t / climb, 0, 1), along = k > 0 ? -1.9 + 5.4 * e : -3.4 + 1.5 * up;
+      body.x = c.x + s.x * along; body.z = c.z + s.y * along; body.y = base + (k > 0 ? 2.45 - 2.1 * e : 2.45 * up) - 0.65 * up;
+      if (k >= 1) { ride = null; body.y = base + 0.4; lift = -0.6; launch(body, s.x * 9.5, 5.5, s.y * 9.5); audio.play('jump'); }
+    } else { // peek out of the muzzle, duck, bang
+      const k = Math.min(1, ride.t / 0.9), out = 1.3, top = 2.7;
+      body.x = c.x + s.x * out; body.z = c.z + s.y * out; body.y = base + top - 1.25 - 0.3 * Math.sin(k * Math.PI * 0.5);
       if (k >= 1) {
-        const vy = 19, v = speedForRange(safeRange(c.x, c.z, s.x, s.y, 44), vy, top);
-        body.x = c.x; body.z = c.z; body.y = base + top + 0.4; ride = null; launch(body, s.x * v, vy, s.y * v);
-        audio.play('cannon', { x: c.x, y: top, z: c.z }); view.play('cheer'); dipV -= 5;
+        const vy = 19, v = speedForRange(safeRange(body.x, body.z, s.x, s.y, 44), vy, top);
+        body.y = base + top; lift = -0.7; ride = null; launch(body, s.x * v, vy, s.y * v);
+        audio.play('cannon', { x: body.x, y: body.y, z: body.z }); view.play('cheer'); dipV -= 5;
       }
     }
   }
