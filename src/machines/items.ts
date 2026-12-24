@@ -43,6 +43,7 @@ export interface ItemMesh {
 /** Per-vertex tag: 0 page body, 1 printed top, 2 laminate rim, 3 binding, 4 wax seal and ribbon. */
 function geometry(): THREE.BufferGeometry {
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], tag: number[] = [], idx: number[] = [];
+  // Bevel 0 = hard box. The first box is the shadow caster (see SHADOW_INDICES).
   const box = (cx: number, y0: number, cz: number, w: number, h: number, d: number, r: number, t: number, ry = 0) => {
     const b = pos.length / 3, H = [w / 2, h / 2, d / 2], cs = Math.cos(ry), sn = Math.sin(ry), cy = y0 + h / 2;
     for (let c = 0; c < 8; c++) for (let a = 0; a < 3; a++) {
@@ -57,17 +58,17 @@ function geometry(): THREE.BufferGeometry {
     };
     for (let a = 0; a < 3; a++) {
       const p = 1 << ((a + 1) % 3), q = 1 << ((a + 2) % 3);
-      for (const f of [0, 1 << a]) { if (a === 1 && f === 0) continue; tri(V(f, a), V(f | p, a), V(f | p | q, a)); tri(V(f, a), V(f | p | q, a), V(f | q, a)); }
-      for (let e = 0; e < 4; e++) { const c0 = (e & 1 ? p : 0) | (e & 2 ? q : 0), c1 = c0 | (1 << a), f = (a + 1) % 3, g = (a + 2) % 3; tri(V(c0, f), V(c1, f), V(c1, g)); tri(V(c0, f), V(c1, g), V(c0, g)); }
+      for (const f of [0, 1 << a]) { if (a === 1 && f === 0 && t !== 0) continue; tri(V(f, a), V(f | p, a), V(f | p | q, a)); tri(V(f, a), V(f | p | q, a), V(f | q, a)); }
+      if (r > 0) for (let e = 0; e < 4; e++) { const c0 = (e & 1 ? p : 0) | (e & 2 ? q : 0), c1 = c0 | (1 << a), f = (a + 1) % 3, g = (a + 2) % 3; tri(V(c0, f), V(c1, f), V(c1, g)); tri(V(c0, f), V(c1, g), V(c0, g)); }
     }
-    for (let c = 0; c < 8; c++) tri(V(c, 0), V(c, 1), V(c, 2));
+    if (r > 0) for (let c = 0; c < 8; c++) tri(V(c, 0), V(c, 1), V(c, 2));
   };
   const { w, h, d } = ITEM_SIZE;
-  box(0.012, 0, -0.01, w * 0.97, h * 0.44, d * 0.97, 0.018, 0, 0.035); // two slightly twisted halves read as a pile of pages
+  box(0.012, 0, -0.01, w * 0.97, h * 0.46, d * 0.97, 0, 0, 0.035); // two slightly twisted halves read as a pile of pages
   box(0, h * 0.42, 0, w, h * 0.58, d, 0.022, 0, -0.015);
-  box(0, h * 0.25, 0, w + 0.07, h * 0.4, d + 0.07, 0.02, 2);
-  box(-w / 2 + 0.04, -0.004, 0, 0.13, h + 0.02, d + 0.015, 0.02, 3);
-  box(0.17, h - 0.004, 0.24, 0.24, 0.045, 0.24, 0.02, 4, 0.5); box(0.17, h - 0.006, 0.24, 0.24, 0.045, 0.24, 0.02, 4, 0.5 + Math.PI / 4);
+  box(0, h * 0.25, 0, w + 0.07, h * 0.4, d + 0.07, 0, 2);
+  box(-w / 2 + 0.04, -0.004, 0, 0.13, h + 0.02, d + 0.015, 0, 3);
+  box(0.17, h - 0.004, 0.24, 0.24, 0.045, 0.24, 0, 4, 0.5); box(0.17, h - 0.006, 0.24, 0.24, 0.045, 0.24, 0, 4, 0.5 + Math.PI / 4);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aTag', new THREE.Float32BufferAttribute(tag, 1)); g.setIndex(idx);
@@ -78,6 +79,8 @@ const VS = /* glsl */ `
 attribute float aTag; attribute vec4 aLook; // kind, laminated, bound, sealed + 2 * golden
 flat varying vec4 vLook; flat varying float vTag; varying vec2 vPage; varying vec3 vObj;
 bool hiddenPart() { return (aTag > 1.5 && aTag < 2.5 && aLook.y < 0.5) || (aTag > 2.5 && aTag < 3.5 && aLook.z < 0.5) || (aTag > 3.5 && mod(aLook.w, 2.0) < 0.5); }`;
+/** In the shadow pass only the first (hard) box is drawn: 12 triangles per sheet. */
+const SHADOW_INDICES = 36;
 let mat: THREE.MeshStandardMaterial | null = null, dep: THREE.MeshDepthMaterial | null = null, geo: THREE.BufferGeometry | null = null;
 function material(): THREE.MeshStandardMaterial {
   if (mat) return mat;
@@ -125,7 +128,8 @@ export function createItemMesh(capacity = 64): ItemMesh {
     const l = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); l.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aLook', l);
     const mats = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16); mats.setUsage(THREE.DynamicDrawUsage);
     if (mesh) { l.array.set(look.array); mats.array.set(mesh.instanceMatrix.array); mesh.geometry.dispose(); mesh.dispose(); mesh.geometry = g; mesh.instanceMatrix = mats; }
-    else { mesh = new THREE.InstancedMesh(g, material(), n); mesh.instanceMatrix = mats; mesh.customDepthMaterial = depthMaterial(); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; }
+    else { mesh = new THREE.InstancedMesh(g, material(), n); mesh.instanceMatrix = mats; mesh.customDepthMaterial = depthMaterial(); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false;
+      mesh.onBeforeShadow = () => mesh.geometry.setDrawRange(0, SHADOW_INDICES); mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, Infinity); }
     look = l; cap = n;
   };
   make(Math.max(4, capacity)); mesh.count = 0; mesh.visible = false;
