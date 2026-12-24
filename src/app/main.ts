@@ -96,7 +96,7 @@ function start(): void {
   let last = performance.now(), title = 0;
   const frame = (now: number): void => {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
-    const alpha = net.advance(ui.paused && net.status === 'offline' ? 0 : dt); // alone, title and pause stop the clock
+    const alpha = net.advance(ui.paused && (net.status === 'offline' || net.status === 'error') ? 0 : dt); // alone, title and pause stop the clock
     player.update(dt, alpha);
     if (!playing) {
       title += settings.reducedMotion ? 0 : dt;
