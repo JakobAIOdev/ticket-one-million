@@ -1,19 +1,30 @@
 import * as THREE from 'three';
 import type { Item } from '@/shared/types';
-import { createSheets, sheetHeight, SHEET_D, writeSheet } from './sheet';
+import { createItemMesh, ITEM_SIZE } from '@/machines/items';
 import { backOut, clamp, Spring } from './spring';
 import type { CarryStack } from './types';
 
 const CAP = 72;
+/** Goods are nearly a metre long on belts; in the hands they are handy A4-ish sheets. */
+const SHEET_D = 0.285, XZ = SHEET_D / ITEM_SIZE.d;
+
+function sheetHeight(it: Item): number {
+  let h = it.kind === 'paper' ? 0.011 : 0.0135;
+  if (it.refinements.includes('bound')) h += 0.006;
+  if (it.refinements.includes('laminated')) h += 0.002;
+  return it.golden ? h + 0.004 : h;
+}
 const POP = 0.26;
 
-/** Springy pile, one draw call. Shows the topmost CAP items. */
+/** Springy pile of the same goods the machines handle, one draw call. Shows the topmost CAP items. */
 export function createCarryStack(opts: { maxHeight: number; scale?: number }): CarryStack {
   const scale = opts.scale ?? 1;
   const limit = opts.maxHeight / scale;
   const group = new THREE.Group();
   group.name = 'carry-stack'; group.scale.setScalar(scale); group.visible = false;
-  const mesh = createSheets(CAP);
+  // Never grows beyond CAP, so mesh and matrix array stay the same objects.
+  const goods = createItemMesh(CAP), mesh = goods.mesh;
+  mesh.frustumCulled = true;
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, limit / 2, 0), limit * 0.8 + SHEET_D);
   group.add(mesh);
 
@@ -49,9 +60,9 @@ export function createCarryStack(opts: { maxHeight: number; scale?: number }): C
           if (!known) { age[i] = Math.max(-0.3, -0.035 * fresh); fresh++; } else age[i] = 1;
         }
         ids[i] = it.id; sig[i] = signature(it); h[i] = sheetHeight(it); raw += h[i]!;
-        writeSheet(mesh, i, it);
+        goods.setLook(i, it);
       }
-      n = count; mesh.count = n; group.visible = n > 0;
+      n = count; goods.setCount(n); group.visible = n > 0;
       sq.v += count > before ? -2.6 : 2.2;
       if (before === 0) { cx.reset(); cz.reset(); wx.reset(); wz.reset(); shown.reset(Math.min(raw, limit)); }
       asleep = false;
@@ -79,20 +90,20 @@ export function createCarryStack(opts: { maxHeight: number; scale?: number }): C
         const qx = sx * amp * 0.5, qz = sz * amp * 0.5;
         const tx = ox * denv + qx * dwave * u, tz = oz * denv + qz * dwave * u;
         const id = ids[i]!, r1 = Math.sin(id * 12.99) * 0.5, r2 = Math.sin(id * 78.23) * 0.5;
-        const yaw = r1 * 0.16, c = Math.cos(yaw) * pop * sxz, d = Math.sin(yaw) * pop * sxz;
-        const hh = h[i]! * k * pop, o = i * 16;
+        const yaw = r1 * 0.16, w = XZ * pop * sxz, c = Math.cos(yaw) * w, d = Math.sin(yaw) * w;
+        const hh = h[i]! * k * pop, th = hh / ITEM_SIZE.h, o = i * 16;
         // Columns: x axis, y axis (thickness), z axis, translation. Small-angle tilt.
         e[o] = c; e[o + 1] = -(c * tx - d * tz); e[o + 2] = -d; e[o + 3] = 0;
-        e[o + 4] = tx * hh; e[o + 5] = hh; e[o + 6] = tz * hh; e[o + 7] = 0;
+        e[o + 4] = tx * th; e[o + 5] = th; e[o + 6] = tz * th; e[o + 7] = 0;
         e[o + 8] = d; e[o + 9] = -(d * tx + c * tz); e[o + 10] = c; e[o + 11] = 0;
         e[o + 12] = ox * env + qx * wave * u + r2 * 0.007; e[o + 13] = y + drop; e[o + 14] = oz * env + qz * wave * u + r1 * 0.007; e[o + 15] = 1;
         y += hh * 0.97;
       }
       total = y;
-      mesh.instanceMatrix.needsUpdate = true;
+      goods.commit();
       asleep = !moving && Math.abs(ax) + Math.abs(az) < 0.05 && total > 0
         && Math.abs(cx.v) + Math.abs(cz.v) + Math.abs(wx.v) + Math.abs(wz.v) + Math.abs(sq.v) + Math.abs(shown.v) < 0.004;
     },
-    dispose() { group.removeFromParent(); mesh.geometry.dispose(); mesh.dispose(); },
+    dispose() { group.removeFromParent(); goods.dispose(); },
   };
 }

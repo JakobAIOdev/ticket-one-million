@@ -86,7 +86,7 @@ export function createViewModel(opts: { skin?: number; cuff?: number } = {}): Vi
       } else if (i.mode === 'link') rig.rest(R, 0.22 * wide, -0.19, -0.48, 0.24, 0.45, -0.3);
       else if (busy) rig.rest(R, 0.23 * wide, -0.21, -0.49, 0.25, 0.42, -1.38);
       else if (carrying && !acting) rig.rest(R, 0.125, -0.305, -0.53, 0.35, -0.15, -2.15);
-      else rig.rest(R, (carrying ? 0.215 : 0.255) * wide, -0.25, -0.5, 0.3, 0.22, -0.3);
+      else rig.rest(R, (carrying ? 0.215 : 0.255) * wide, -0.25 + (carrying ? stack.height * 0.55 : 0), -0.5, 0.3, 0.22, -0.3);
       rig.poseR = busy ? 'grip' : carrying && !acting ? 'open' : 'relaxed';
 
       // ---- body motion
