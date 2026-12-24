@@ -35,7 +35,7 @@ export const UNI = {
 const VERT_PARS = /* glsl */ `
 attribute vec4 aCol; attribute vec4 aDat;
 attribute vec4 aInst; // part base, visibility mask (+128 = far version), level, status
-attribute vec4 aFx;   // flash, belt speed, seed, run
+attribute vec4 aFx;   // flash, belt speed, seed (2 = fast belt), run
 uniform highp sampler2D uParts;
 varying vec4 vCol; varying vec2 vUvw; flat varying vec4 vSurf; varying vec4 vFx;
 mat4 partMatrix() {
@@ -70,7 +70,7 @@ const FRAG_COLOR = /* glsl */ `
     vec2 q = vUvw; if (q.x > 5.0) { q.x -= 10.0; float r = length(q); q = vec2(r - 1.0, 1.57 - atan(q.y, q.x)); } // corners carry their offset from the bend's centre
     float k = q.y + abs(q.x) * 0.55 - uTime * vFx.y, s = fract(k * 2.0), w = fwidth(k * 2.0);
     float line = smoothstep(0.0, w + 0.03, s) * (1.0 - smoothstep(0.2, 0.23 + w, s));
-    c = mix(vec3(0.052, 0.049, 0.052), vFx.y > 5.0 ? vec3(0.42, 0.10, 0.05) : vec3(0.17, 0.155, 0.13), line * (1.0 - smoothstep(0.35, 0.8, w))); mRough = 0.85; wear = 0.0;
+    c = mix(vec3(0.052, 0.049, 0.052), vFx.z > 1.5 ? vec3(0.42, 0.10, 0.05) : vec3(0.17, 0.155, 0.13), line * (1.0 - smoothstep(0.35, 0.8, w))); mRough = 0.85; wear = 0.0;
   }
   else if (sf == 7) { c *= 0.9 + 0.16 * d.a + 0.1 * (d.r - 0.5); mRough = 0.95; wear = 0.05; }
   else if (sf == 8) { mGlow = c * (0.25 + 1.5 * vFx.w); mRough = 0.5; }

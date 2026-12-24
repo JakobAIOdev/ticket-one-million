@@ -4,6 +4,7 @@
  */
 import * as THREE from 'three';
 import { MACHINES } from '@/content/machines';
+import { FEEDER_FRONT } from '@/shared/queuePath';
 import { STEP, centerOf, footprint, portAt } from '@/shared/grid';
 import { type RenderCtx } from '@/shared/render';
 import { CELL, SIM_DT, type Dir, type Intern, type Item, type Machine, type MachineDef, type MachineId, type MachineStatus, type MachinesView, type Sim } from '@/shared/types';
@@ -39,7 +40,7 @@ class InternEnt implements SlotOwner {
   readonly ref: { i: Intern }; readonly seed: number;
   constructor(i: Intern) { this.ref = { i }; this.x0 = this.x1 = i.x; this.z0 = this.z1 = i.z; this.seed = (i.uid * 0.618034) % 1; }
 }
-interface Flight { item: Item; ax: number; ay: number; az: number; bx: number; by: number; bz: number; t: number; dur: number; tube: boolean; px: number; py: number; pz: number }
+interface Flight { item: Item; ax: number; ay: number; az: number; bx: number; by: number; bz: number; t: number; wait: number; dur: number; tube: boolean; self: boolean; px: number; py: number; pz: number }
 
 export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
   const root = new THREE.Group(); root.name = 'machines'; ctx.scene.add(root);
@@ -120,7 +121,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
   }
   function sync(e: Ent): void {
     const m = e.m; e.batch.setInst(e.slot, e.base, m.def === 'belt' || m.def === 'fastBelt' ? e.mask + (e.far ? 128 : 0) : (1 << (m.level - 1)) + (e.far ? 128 : 0), m.level, STATUS_CODE[m.status]);
-    e.batch.setFx(e.slot, e.flash, m.def === 'fastBelt' ? 8 : m.def === 'belt' ? 3 : 1.6, e.seed, Math.round(e.run * 16) / 16);
+    e.batch.setFx(e.slot, e.flash, m.def === 'fastBelt' ? Math.min(11, 8 * (0.8 + m.level * 0.2)) : m.def === 'belt' ? Math.min(9, 3 * LEVEL_SPEED[m.level - 1]!) : 1.6, m.def === 'fastBelt' ? 2 : e.seed, Math.round(e.run * 16) / 16);
   }
   function dust(e: Ent, n: number): void { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; fx.spawn('dust', e.x + Math.cos(a) * e.hw, 0.15, e.z + Math.sin(a) * e.hd, 1, Math.cos(a) * 1.6, 0, Math.sin(a) * 1.6); } }
   function kill(uid: number): void {
@@ -180,11 +181,11 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
 
   // ---------- goods ----------
   function flightOf(id: number): Flight | null { for (let i = 0; i < flights.length; i++) if (flights[i]!.item.id === id) { const f = flights[i]!; flights.splice(i, 1); return f; } return null; }
-  function show(it: Item, x: number, y: number, z: number, yaw: number, tilt: number): void {
-    const f = flights.length ? flightOf(it.id) : null; if (f) goods.put(it, x, y, z, yaw, tilt, f.px, f.py, f.pz); else goods.put(it, x, y, z, yaw, tilt);
+  function show(it: Item, x: number, y: number, z: number, yaw: number, tilt: number, belt = false): void {
+    const f = flights.length ? flightOf(it.id) : null; if (f) goods.put(it, x, y, z, yaw, tilt, f.px, f.py, f.pz); else goods.put(it, x, y, z, yaw, tilt, NaN, 0, 0, belt);
   }
   function tickMachine(e: Ent): void {
-    const m = e.m; e.simPrev = e.simP; e.simP = m.progress;
+    const m = e.m; e.simPrev = e.simP; e.simP = m.progress; if (e.def.manual && e.simP < e.simPrev - 0.01) e.mem[3] = 1;
     let d = e.simP - e.simPrev; if (d < 0) d += 1; if (d > 1e-4 && m.status === 'ok') { const eff = SIM_DT / d; e.eff += (Math.min(eff, e.eff * 1.5) - e.eff) * 0.1; }
     if (m.level !== e.level) { place(e); }
     if (m.belt.length) {
@@ -194,7 +195,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
         const b = c[i]!; beltPose(kind, m.dir, b.from, e.mask < 127 && e.mask & 64 ? b.t * 0.76 : b.t, pose); // stop short of an open end
         let gap = 9; for (let j = 0; j < c.length; j++) { const q = c[j]!.t - b.t; if (j !== i && q >= 0 && q < gap) gap = q; } // shingle when packed, like a newspaper belt
         const tilt = gap * CELL < 0.95 || (gap === 9 && c.length > 2) ? 0.2 : 0;
-        show(b.item, e.x + pose.x, BELT_TOP + 0.012 + pose.y + tilt * 0.42, e.z + pose.z, pose.yaw, tilt);
+        show(b.item, e.x + pose.x, BELT_TOP + 0.012 + pose.y + tilt * 0.42, e.z + pose.z, pose.yaw, tilt, true);
       }
     }
     const S = e.model.slots; if (!S.length) return;
@@ -208,7 +209,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
   function updateFlights(dt: number): void {
     flyers.begin();
     for (let i = flights.length - 1; i >= 0; i--) {
-      const f = flights[i]!; f.t += dt; if (f.t > f.dur + 1) { flights.splice(i, 1); continue; }
+      const f = flights[i]!; if (f.wait > 0) { f.wait -= dt; continue; } f.t += dt; if (f.t > f.dur + (f.self ? 0 : 0.6)) { if (f.self) { fx.spawn('paper', f.px, f.py, f.pz, 5); fx.spawn('heart', f.px, f.py + 0.8, f.pz, 1); } flights.splice(i, 1); continue; }
       const k = Math.min(1, f.t / f.dur); let x = f.ax, y = f.ay, z = f.az, sc = 1, yaw = 0, tilt = 0;
       if (f.tube) {
         const up = PIPE_Y - 1.4, L = Math.hypot(f.bx - f.ax, f.bz - f.az), tot = up * 2 + L, s = k * tot; sc = 0.42;
@@ -280,7 +281,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
     for (const p of model.parts) p.reset();
     const it: Item = { id: 0, kind: MACHINES[id].consumes ?? 'stamped', value: 1, refinements: [], golden: false }, ot: Item = { ...it, kind: MACHINES[id].produces ?? 'stamped' }, stack = createItemMesh(48);
     stack.begin(); model.slots.forEach((s, k) => { for (let i = 0; i < Math.min(id === 'storage' ? 8 - k * 2 : 3, s.max); i++) stack.add(s.kind === 'in' ? it : ot, s.x + s.dx * i, s.y + s.dy * i, s.z + s.dz * i, s.yaw + ((i * 7) % 5 - 2) * 0.02); }); stack.end(); scene.add(stack.mesh);
-    b.add(o); b.setMatrix(0, 0, 0, 0, 0); b.setInst(0, base, id === 'belt' || id === 'fastBelt' ? 107 : 1, 1, 0); b.setFx(0, 0, id === 'fastBelt' ? 8 : 1, 0, 1); writeParts(model, base);
+    b.add(o); b.setMatrix(0, 0, 0, 0, 0); b.setInst(0, base, id === 'belt' || id === 'fastBelt' ? 107 : 1, 1, 0); b.setFx(0, 0, id === 'fastBelt' ? 8 : 1, id === 'fastBelt' ? 2 : 0, 1); writeParts(model, base);
     return { batch: b, done: () => { stack.dispose(); store.release(base, model.parts.length - 1); } };
   });
   let thumbWait = 1.5;
@@ -290,16 +291,18 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
     sim.on('built', ({ uid }) => { const m = byUid(uid); if (m && !ents.has(uid)) { const e = addMachine(m, true); dust(e, 5 + e.def.w * e.def.h * 2); } }),
     sim.on('demolished', ({ uid }) => kill(uid)),
     sim.on('changed', ({ uid }) => {
-      const e = ents.get(uid); if (!e) return; const up = e.m.level > e.level; place(e); e.squash = 1; beltsDirty = true;
-      if (up) { e.flash = 1; fx.spawn('ring', e.x, 0.3, e.z, 1, 0, 0, 0, e.hw * 1.3); for (let i = 0; i < 10; i++) { const a = i * 0.628; fx.spawn('star', e.x + Math.cos(a) * e.hw, 0.4 + (i % 3) * 0.4, e.z + Math.sin(a) * e.hd, 1, Math.cos(a), 1.6, Math.sin(a)); } } else dust(e, 6);
+      const e = ents.get(uid); if (!e) return; const up = e.m.level > e.level, ox = e.x, oz = e.z, oy = e.yaw; place(e); e.squash = 1; beltsDirty = true;
+      if (up) { e.flash = 1; fx.spawn('ring', e.x, 0.3, e.z, 1, 0, 0, 0, e.hw * 1.3); for (let i = 0; i < 10; i++) { const a = i * 0.628; fx.spawn('star', e.x + Math.cos(a) * e.hw, 0.4 + (i % 3) * 0.4, e.z + Math.sin(a) * e.hd, 1, Math.cos(a), 1.6, Math.sin(a)); } } else if (e.x !== ox || e.z !== oz || e.yaw !== oy) dust(e, 6);
     }),
-    sim.on('produced', ({ uid }) => { const e = ents.get(uid); if (e) e.pulse = 1; }),
+    sim.on('produced', ({ uid }) => { const e = ents.get(uid); if (e) { e.pulse = 1; if (e.def.manual) e.mem[3] = 1; } }),
     sim.on('stamped', ({ uid, grade }) => { const e = ents.get(uid); if (!e) return; e.squash = Math.max(e.squash, 0.6); e.mem[3] = 1; if (grade === 'perfect') fx.spawn('star', e.x, 1.2, e.z, 9, 0, 1, 0); else if (grade === 'ok') fx.spawn('paper', e.x, 1.1, e.z, 3); else fx.spawn('dust', e.x, 1.1, e.z, 3); }),
     sim.on('served', ({ uid, golden }) => { const e = uid === null ? undefined : ents.get(uid); if (!e) return; e.pulse = 1; const c = ctx.camera.position; if ((c.x - e.x) ** 2 + (c.z - e.z) ** 2 < 2500) { fx.spawn('coin', e.x, Math.min(2.2, e.model.height), e.z, golden ? 10 : 2); if (golden) fx.spawn('star', e.x, 2, e.z, 8); } }),
     sim.on('launched', ({ from, to, item }) => {
       const a = ents.get(from), b = ents.get(to); if (!a || !b) return; const tube = a.m.def === 'tubeMail', f = STEP[a.m.dir]!; a.pulse = 1;
-      if (flights.length > 400) return; const L = Math.hypot(b.x - a.x, b.z - a.z), tx = !tube && a.m.def === 'formCannon';
-      flights.push({ item, ax: a.x + (tx ? f.x * 1.4 : 0), ay: tx ? 2.6 : 1.4, az: a.z + (tx ? f.y * 1.4 : 0), bx: b.x, by: Math.min(2.4, b.model.height), bz: b.z, t: 0, dur: tube ? 0.35 + L / 26 : 0.7 + L / 28, tube, px: a.x, py: 1.4, pz: a.z });
+      if (flights.length > 400) return; // an unlinked cannon fires into the waiting crowd
+      const self = from === to, j = flights.length ? flights[flights.length - 1]! : null, wait = !tube && j && j.t < 0.001 ? j.wait + 0.07 : 0, bx = self ? FEEDER_FRONT.x + (fx.rand() - 0.5) * 22 : b.x + (fx.rand() - 0.5) * (tube ? 0 : 0.7), bz = self ? FEEDER_FRONT.z + 1 + fx.rand() * 3 : b.z;
+      const L = Math.hypot(b.x - a.x, b.z - a.z), tx = !tube, dur = self ? 0.7 + Math.hypot(bx - a.x, bz - a.z) / 25 : 0.4 + L / 25; // same time as the sim
+      flights.push({ item, ax: a.x + (tx ? f.x * 1.4 : 0), ay: tx ? 2.6 : 1.4, az: a.z + (tx ? f.y * 1.4 : 0), bx, by: self ? 1.2 : Math.min(2.2, b.model.height), bz, t: 0, wait, dur, tube, self, px: a.x, py: 1.4, pz: a.z });
     }),
     sim.on('loaded', rebuild),
   ];

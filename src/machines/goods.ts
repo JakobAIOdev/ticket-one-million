@@ -19,8 +19,8 @@ export class Goods {
   private static look(i: Item): number { return (i.kind === 'paper' ? 0 : i.kind === 'form' ? 1 : 2) + i.refinements.length * 4 + (i.golden ? 32 : 0); }
   /** Start of a sim tick. */
   begin(): void { this.stamp++; }
-  /** Item is here in this tick. fx..fz: where a flight that just ended was, or NaN. */
-  put(it: Item, x: number, y: number, z: number, yaw: number, tilt: number, fx = NaN, fy = 0, fz = 0): void {
+  /** Item is here in this tick. fx..fz: where a flight that just ended was, or NaN. belt: large steps are normal. */
+  put(it: Item, x: number, y: number, z: number, yaw: number, tilt: number, fx = NaN, fy = 0, fz = 0, belt = false): void {
     let i = this.slot.get(it.id);
     if (i === undefined) {
       if (this.n === this.cap) this.grow();
@@ -31,7 +31,7 @@ export class Goods {
     } else {
       const m = Goods.look(it); if (m !== this.marks[i]) { this.marks[i] = m; this.items.setLook(i, it); this.pop[i] = 0.4; }
       const o = i * 5, p = this.prev, c = this.cur, dx = x - c[o]!, dy = y - c[o + 1]!, dz = z - c[o + 2]!, d2 = dx * dx + dy * dy + dz * dz;
-      if (d2 > 0.3) { // a hop: glide there instead of jumping
+      if (d2 > (belt ? 5 : 0.3)) { // a hop: glide there instead of jumping
         const w = i * 3; if (d2 < 30) { this.off[w] = this.off[w]! - dx; this.off[w + 1] = this.off[w + 1]! - dy; this.off[w + 2] = this.off[w + 2]! - dz; } else this.off[w] = this.off[w + 1] = this.off[w + 2] = 0;
         p[o] = x; p[o + 1] = y; p[o + 2] = z;
       } else { p[o] = c[o]!; p[o + 1] = c[o + 1]!; p[o + 2] = c[o + 2]!; }
