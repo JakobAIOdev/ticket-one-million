@@ -25,14 +25,15 @@ export function patchShaders(sun: THREE.Vector3): void {
     #endif
   #endif`;
   C.fog_fragment = `#ifdef USE_FOG
+    float fogDist = length(vFogDir); // per fragment: length() does not interpolate linearly over huge triangles
     #ifdef FOG_EXP2
       float yAvg = max(0.0, cameraPosition.y + vFogDir.y * 0.5);
-      float fogFactor = 1.0 - exp(-fogDensity * vFogDepth * mix(1.0, 0.45, smoothstep(0.0, 90.0, yAvg)));
-      fogFactor *= smoothstep(4.0, 60.0, vFogDepth);
+      float fogFactor = 1.0 - exp(-fogDensity * fogDist * mix(1.0, 0.45, smoothstep(0.0, 90.0, yAvg)));
+      fogFactor *= smoothstep(4.0, 60.0, fogDist);
     #else
-      float fogFactor = smoothstep(fogNear, fogFar, vFogDepth);
+      float fogFactor = smoothstep(fogNear, fogFar, fogDist);
     #endif
-    vec3 fogD = vFogDir / max(vFogDepth, 1e-3);
+    vec3 fogD = vFogDir / max(fogDist, 1e-3);
     float fogSun = pow(max(0.0, dot(normalize(fogD.xz + 1e-4), normalize(vec2(${f(sun.x)}, ${f(sun.z)})))), 3.0);
     vec3 fogC = mix(fogColor, fogColor * vec3(1.12, 1.0, 0.80), fogSun);
     fogC = mix(fogC, vec3(0.50, 0.60, 0.72), 0.55 * smoothstep(0.08, 0.6, fogD.y));

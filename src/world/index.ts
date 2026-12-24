@@ -4,6 +4,7 @@ import type { RenderCtx } from '@/shared/render';
 import { WORLD_UNIFORMS, noiseTexture, type Part } from './kit';
 import { createLighting, type Lighting } from './lighting';
 import { createSky } from './sky';
+import { createClouds } from './clouds';
 export { createComposer, configureRenderer, type Composer } from './post';
 
 export interface WorldDeps { ctx: RenderCtx; sim: Sim; lighting: Lighting }
@@ -15,7 +16,7 @@ export function createWorld(ctx: RenderCtx, sim: Sim, opts: { parts?: string[] }
   WORLD_UNIFORMS.uNoise.value ??= noiseTexture();
   if (ctx.camera.far < 1500) { ctx.camera.far = 2000; ctx.camera.updateProjectionMatrix(); }
   const lighting = createLighting(ctx), deps: WorldDeps = { ctx, sim, lighting };
-  const parts: Part[] = [createSky(ctx)];
+  const parts: Part[] = [createSky(ctx), createClouds(ctx)];
   for (const [name, make] of PARTS) if (!opts.parts || opts.parts.includes(name)) parts.push(make(deps));
   for (const p of parts) ctx.scene.add(p.group);
   const cam = new THREE.Vector3(), pos = { x: 0, z: 0 };

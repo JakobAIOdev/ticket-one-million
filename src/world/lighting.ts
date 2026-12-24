@@ -1,8 +1,11 @@
 import * as THREE from 'three';
-import { PAL, type RenderCtx } from '@/shared/render';
+import type { RenderCtx } from '@/shared/render';
 import type { Quality } from '@/shared/types';
+import { HAZE } from './sky';
 import { patchShaders } from './shaderPatch';
 
+/** PAL.sun shifted a little towards peach: cream surfaces turn khaki otherwise. */
+const SUN = 0xffd8b0;
 const NEAR = { low: { map: 1024, half: 34 }, medium: { map: 2048, half: 46 }, high: { map: 4096, half: 60 } } as const;
 const FAR = { low: 0, medium: 2048, high: 4096 } as const;
 
@@ -10,9 +13,9 @@ const FAR = { low: 0, medium: 2048, high: 4096 } as const;
 export function createLighting(ctx: RenderCtx) {
   const { scene, renderer, camera } = ctx, dir = ctx.sunDir.clone().normalize();
   patchShaders(dir);
-  scene.fog = new THREE.FogExp2(PAL.fog, 0.0021);
-  const hemi = new THREE.HemisphereLight(0xc3d3e6, 0xc9a274, 0.95);
-  const sun = new THREE.DirectionalLight(PAL.sun, 3.5), far = new THREE.DirectionalLight(PAL.sun, 3.5);
+  scene.fog = new THREE.FogExp2(HAZE, 0.0021);
+  const hemi = new THREE.HemisphereLight(0xb9cdea, 0xc99a70, 0.8);
+  const sun = new THREE.DirectionalLight(SUN, 3.5), far = new THREE.DirectionalLight(SUN, 3.5);
   sun.name = 'sunNear'; far.name = 'sunFar';
   const group = new THREE.Group(); group.add(hemi, sun, sun.target, far, far.target); scene.add(group);
 

@@ -27,7 +27,7 @@ const FINAL = `varying vec2 vUv; uniform sampler2D tScene, tBloom, tAO; uniform 
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(vec3(l), c, 1.10);                                                    // a little more colour
     c = mix(c, c * vec3(0.95, 0.985, 1.09) + vec3(0.012, 0.012, 0.028) * 0.3, (1.0 - smoothstep(0.0, 0.42, l)) * 0.75); // cool, lifted shadows
-    c = mix(c, c * vec3(1.035, 1.0, 0.93), smoothstep(0.4, 0.95, l));             // warm lights
+    c = mix(c, c * vec3(1.03, 0.99, 0.95), smoothstep(0.4, 0.95, l));             // warm lights
     vec2 q = (vUv - 0.5) * vec2(mix(1.0, uAspect, 0.35), 1.0); c *= 1.0 - 0.16 * smoothstep(0.25, 1.1, dot(q, q) * 2.4);
     gl_FragColor = vec4(max(c, 0.0), 1.0);
     #include <colorspace_fragment>

@@ -1,13 +1,16 @@
 import * as THREE from 'three';
-import { PAL, type RenderCtx } from '@/shared/render';
+import type { RenderCtx } from '@/shared/render';
 import { WORLD_UNIFORMS, noiseTexture, type Part } from './kit';
+
+/** Haze colour shared by fog and horizon; a touch peachier than PAL.fog so it survives the tone curve. */
+export const HAZE = 0xf6d9b6;
 
 /** Gradient dome with a soft sun, haze band and slow stylised clouds (all in one shader, one draw call). */
 export function createSky(ctx: RenderCtx): Part {
   WORLD_UNIFORMS.uNoise.value ??= noiseTexture();
   const m = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { ...WORLD_UNIFORMS, uSun: { value: ctx.sunDir.clone().normalize() }, uTop: { value: new THREE.Color(0x86aed2) }, uHor: { value: new THREE.Color(PAL.skyHorizon) }, uFog: { value: new THREE.Color(PAL.fog) } },
+    uniforms: { ...WORLD_UNIFORMS, uSun: { value: ctx.sunDir.clone().normalize() }, uTop: { value: new THREE.Color(0x86aed2) }, uHor: { value: new THREE.Color(HAZE).lerp(new THREE.Color(0xffffff), 0.12) }, uFog: { value: new THREE.Color(HAZE) } },
     vertexShader: `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(viewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }`,
     fragmentShader: `varying vec3 vD; uniform vec3 uSun, uTop, uHor, uFog; uniform float uTime; uniform sampler2D uNoise;
       float puffs(vec2 p){ // rounded cumulus: big shape from low noise, lumpy edge from cells
@@ -16,7 +19,7 @@ export function createSky(ctx: RenderCtx): Part {
         return base + (0.5 - c.a) * 0.16 + (0.5 - d.a) * 0.05; }
       void main(){
         vec3 d = normalize(vD); float h = max(d.y, 0.0);
-        vec3 col = mix(uHor, uTop, smoothstep(0.02, 0.62, h)); col = mix(col, uTop * 0.86, smoothstep(0.5, 1.0, h));
+        vec3 col = mix(uHor, uTop, smoothstep(0.03, 0.42, h)); col = mix(col, uTop * 0.86, smoothstep(0.5, 1.0, h));
         float s = max(dot(d, uSun), 0.0);
         col += vec3(1.0, 0.72, 0.38) * (0.20 * pow(s, 6.0) + 0.35 * pow(s, 60.0)); col += vec3(1.0, 0.86, 0.6) * 5.0 * smoothstep(0.9993, 0.9997, s);
         if (d.y > 0.015) {
@@ -25,7 +28,7 @@ export function createSky(ctx: RenderCtx): Part {
           float a = smoothstep(0.545, 0.60, n), core = smoothstep(0.58, 0.72, n);
           vec3 cl = mix(vec3(1.0, 0.955, 0.86), vec3(0.80, 0.77, 0.76), clamp(0.18 + (lit - n) * -1.5 + core * 0.35, 0.0, 1.0));
           cl = mix(cl, uHor * 1.02, 0.55 * (1.0 - smoothstep(0.05, 0.35, d.y)));
-          col = mix(col, cl, a * 0.92 * smoothstep(0.03, 0.16, d.y));
+          col = mix(col, cl, a * 0.30 * smoothstep(0.03, 0.16, d.y));
         }
         col = mix(uFog, col, smoothstep(-0.01, 0.13, d.y));
         float fs = pow(max(0.0, dot(normalize(d.xz + 1e-4), normalize(uSun.xz))), 3.0);
