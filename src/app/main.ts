@@ -1,0 +1,108 @@
+import * as THREE from 'three';
+import '@/content/i18n';
+import { createAudio } from '@/audio';
+import { createCrowd } from '@/crowd';
+import { createMachines } from '@/machines';
+import { createNet } from '@/net';
+import { createAvatars } from '@/net/avatars';
+import { createPlayer } from '@/player';
+import { createSim } from '@/sim';
+import { mountUi } from '@/ui';
+import { configureRenderer, createComposer, createWorld } from '@/world';
+import type { RenderCtx } from '@/shared/render';
+import { SPAWN, type UiHost } from '@/shared/types';
+import { cleanSettings, keepBroken, readSave, readSettings, writeSave, writeSettings } from './storage';
+
+const AUTOSAVE_S = 15;
+
+function start(): void {
+  let settings = readSettings();
+  const canvas = document.getElementById('game') as HTMLCanvasElement, uiRoot = document.getElementById('ui')!;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  configureRenderer(renderer, settings.quality);
+  const ctx: RenderCtx = {
+    scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(settings.fov, 1, 0.05, 2000), renderer,
+    quality: settings.quality, sunDir: new THREE.Vector3(-0.62, 0.52, 0.58).normalize(),
+  };
+
+  // Simulation. Everybody gets net.sim, never the local one.
+  const local = createSim((Math.random() * 2 ** 31) | 0);
+  const saved = readSave();
+  if (saved && !local.load(saved)) { keepBroken(saved); local.reset(); }
+  const net = createNet(local), sim = net.sim;
+
+  // Views. The world comes first because it sets up light and haze for all materials.
+  const world = createWorld(ctx, sim), composer = createComposer(ctx), audio = createAudio(sim);
+  const crowd = createCrowd(ctx, sim, world), machines = createMachines(ctx, sim), avatars = createAvatars(ctx, net, world);
+  const player = createPlayer(ctx, sim, world, machines, crowd, avatars, audio, canvas);
+
+  let wiped = false;
+  const save = (): void => { if (!wiped) writeSave(net.ownSave()); };
+  const applySettings = (): void => {
+    renderer.setPixelRatio(1); configureRenderer(renderer, settings.quality);
+    composer.setQuality(settings.quality); player.setSettings(settings); audio.setSettings(settings); resize();
+  };
+  const resize = (): void => {
+    const w = Math.max(1, innerWidth), h = Math.max(1, innerHeight);
+    renderer.setSize(w, h, false); composer.setSize(w, h);
+    ctx.camera.aspect = w / h; ctx.camera.updateProjectionMatrix();
+  };
+
+  /** Until the title screen is left for the first time the camera drifts over the plaza. */
+  let playing = false;
+  const host: UiHost = {
+    settings, player, net,
+    startBuild: (def) => player.startBuild(def),
+    setMenuOpen(open) { if (!open) playing = true; player.setEnabled(!open); },
+    updateSettings(patch) { settings = host.settings = cleanSettings(settings, patch); writeSettings(settings); applySettings(); },
+    save, icon: (def) => machines.icon(def),
+    wipe() { net.leave(); sim.reset(); player.teleport(SPAWN.x, SPAWN.z); save(); },
+    exportSave: () => net.ownSave(),
+    importSave(s) {
+      if (net.status !== 'offline' || net.world !== 'own') return false;
+      const before = sim.save();
+      if (!sim.load(s)) { sim.load(before); return false; }
+      save(); return true;
+    },
+  };
+  const ui = mountUi(uiRoot, sim, host, audio);
+  applySettings();
+  addEventListener('resize', resize);
+  addEventListener('pointerdown', () => audio.unlock()); addEventListener('keydown', () => audio.unlock());
+  addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+
+  const ear = { x: 0, y: 0, z: 0, yaw: 0 };
+  let last = performance.now(), sinceSave = 0, title = 0;
+  const frame = (now: number): void => {
+    const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
+    const alpha = net.advance(dt);
+    player.update(dt, alpha);
+    if (!playing) {
+      title += settings.reducedMotion ? 0 : dt;
+      const a = Math.sin(title * 0.05) * 0.5;
+      ctx.camera.position.set(Math.sin(a) * 62, 13 + Math.sin(title * 0.08) * 2, 12 + Math.cos(a) * 46); ctx.camera.lookAt(0, 27, -120);
+    }
+    for (const c of ctx.camera.children) c.visible = playing; // no hands on the title screen
+    world.update(dt, alpha); crowd.update(dt, alpha); machines.update(dt, alpha); avatars.update(dt, alpha);
+    net.sendPresence(player.presence());
+    ear.x = player.position.x; ear.y = player.position.y; ear.z = player.position.z; ear.yaw = player.yaw;
+    audio.update(dt, ear); ui.update(dt); composer.render(dt);
+    if ((sinceSave += dt) > AUTOSAVE_S) { sinceSave = 0; save(); }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+
+  // Test hook: only in dev builds or with ?debug, for the automated playthrough.
+  if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
+    Object.assign(window, { __game: { sim, net, player, host, ui, ctx, machines, crowd, stop() { wiped = true; } } });
+  }
+}
+
+try { start(); } catch (e) {
+  console.error(e);
+  const p = document.createElement('p');
+  p.textContent = 'The Office of Everything is closed: this browser could not start 3D graphics (WebGL 2). Please try a current browser with hardware acceleration switched on.';
+  p.style.cssText = 'position:fixed;inset:0;margin:auto;height:fit-content;max-width:32em;padding:2em;font:18px/1.5 system-ui;color:#2b2a33;background:#fbf5e4;border-radius:8px';
+  document.body.append(p);
+}
