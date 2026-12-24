@@ -13,9 +13,10 @@ import * as M from './finaleModels';
 import { createPerson } from './person';
 
 /** Where the player stands to talk to Counter 1. */
-export const FINALE_SPOT = { x: 0, z: 9.5 } as const;
-/** Ground point below the booth once it has landed; its window faces +Z, the desk is about 4.4 m up. */
-export const COUNTER_ONE = { x: 0, y: 4.4, z: 6 } as const;
+export const FINALE_SPOT = { x: 0, z: 44.5 } as const;
+/** South of every build zone, where the feeder strand used to queue, so no machine can be in the way.
+ * Ground point below the booth once it has landed; its window faces +Z, the desk is about 4.4 m up. */
+export const COUNTER_ONE = { x: 0, y: 4.4, z: 41 } as const;
 /** The basket for the golden Form 27B when it is down. */
 export const FINALE_BASKET = { x: M.BASKET.x, y: 1.3, z: COUNTER_ONE.z + M.BASKET.z } as const;
 
