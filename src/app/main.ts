@@ -12,6 +12,7 @@ import { notifySaved } from '@/ui/hud';
 import { configureRenderer, createComposer, createWorld } from '@/world';
 import type { RenderCtx } from '@/shared/render';
 import { SPAWN, type UiHost } from '@/shared/types';
+import { createSaver } from './saver';
 import { cleanSettings, keepBroken, readSave, readSettings, writeSave, writeSettings } from './storage';
 
 const AUTOSAVE_S = 15;
@@ -37,8 +38,7 @@ function start(): void {
   const crowd = createCrowd(ctx, sim, world), machines = createMachines(ctx, sim), avatars = createAvatars(ctx, net, world);
   const player = createPlayer(ctx, sim, world, machines, crowd, avatars, audio, canvas);
 
-  let wiped = false;
-  const save = (): void => { if (!wiped && writeSave(net.ownSave())) notifySaved(); };
+  const saver = createSaver({ net, read: readSave, write: writeSave, saved: notifySaved }, saved);
   const applySettings = (): void => {
     renderer.setPixelRatio(1); configureRenderer(renderer, settings.quality);
     composer.setQuality(settings.quality); player.setSettings(settings); audio.setSettings(settings); resize();
@@ -54,27 +54,29 @@ function start(): void {
   const host: UiHost = {
     settings, player, net,
     startBuild: (def) => player.startBuild(def),
-    setMenuOpen(open) { if (!open) playing = true; player.setEnabled(!open); },
+    setMenuOpen(open) { if (!open) { playing = true; saver.play(); } player.setEnabled(!open); },
     updateSettings(patch) { settings = host.settings = cleanSettings(settings, patch); writeSettings(settings); applySettings(); },
-    save, icon: (def) => machines.icon(def),
-    wipe() { net.leave(); sim.reset(); player.teleport(SPAWN.x, SPAWN.z); save(); },
+    save: () => saver.save(), icon: (def) => machines.icon(def),
+    wipe() { net.leave(); sim.reset(); player.teleport(SPAWN.x, SPAWN.z); saver.save(true); },
     exportSave: () => net.ownSave(),
     importSave(s) {
       if (net.status !== 'offline' || net.world !== 'own') return false;
       const before = sim.save();
       if (!sim.load(s)) { sim.load(before); return false; }
-      save(); return true;
+      saver.save(true); return true;
     },
   };
   const ui = mountUi(uiRoot, sim, host, audio);
   applySettings();
   addEventListener('resize', resize);
   addEventListener('pointerdown', () => audio.unlock()); addEventListener('keydown', () => audio.unlock());
-  addEventListener('pagehide', save);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  addEventListener('pagehide', () => saver.save());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saver.save(); else saver.shown(); });
+  // A timer instead of the frame loop: a host in a background tab gets no frames but keeps working for the others.
+  setInterval(() => { if (!document.hidden || net.status === 'hosting') saver.save(); }, AUTOSAVE_S * 1000);
 
   const ear = { x: 0, y: 0, z: 0, yaw: 0 };
-  let last = performance.now(), sinceSave = 0, title = 0;
+  let last = performance.now(), title = 0;
   const frame = (now: number): void => {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
     const alpha = net.advance(playing || net.status !== 'offline' ? dt : 0); // time stands still behind the first title screen
@@ -89,14 +91,13 @@ function start(): void {
     net.sendPresence(player.presence());
     ear.x = player.position.x; ear.y = player.position.y; ear.z = player.position.z; ear.yaw = player.yaw;
     audio.update(dt, ear); ui.update(dt); composer.render(dt);
-    if ((sinceSave += dt) > AUTOSAVE_S) { sinceSave = 0; save(); }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
 
   // Test hook: only in dev builds or with ?debug, for the automated playthrough.
   if (import.meta.env.DEV || new URLSearchParams(location.search).has('debug')) {
-    Object.assign(window, { __game: { sim, net, player, host, ui, ctx, machines, crowd, stop() { wiped = true; } } });
+    Object.assign(window, { __game: { sim, net, player, host, ui, ctx, machines, crowd, stop() { saver.stop(); } } });
   }
 }
 

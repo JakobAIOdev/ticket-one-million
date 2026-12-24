@@ -55,7 +55,7 @@ export const en: Dict = {
   'ui.scr.coop.err.versionMismatch': 'Different editions', 'ui.scr.coop.err.versionMismatch.next': 'You and the host have different versions of the game. Both of you should update and reload the page.',
   'ui.scr.coop.err.unreachable': 'Nobody picks up', 'ui.scr.coop.err.unreachable.next': 'The relay does not answer at this address. Check the address, and that the relay is running.',
   'ui.scr.coop.err.hostLeft': 'The host has gone home', 'ui.scr.coop.err.hostLeft.next': 'The room is closed. Ask for a new code, or open a room yourself.', 'ui.scr.coop.retry': 'Try again', 'ui.scr.coop.edit': 'Change details',
-  'ui.scr.coop.gone': 'You are still standing in their factory and can carry on alone. Your own run is safe and waiting.', 'ui.scr.coop.goneStay': 'Carry on here', 'ui.scr.coop.goneOwn': 'Back to my own run', 'ui.scr.coop.goneKeep': 'Keep this run instead',
+  'ui.scr.coop.gone': 'You are still standing in their factory and can carry on alone, but it is only saved if you keep it. Your own run is safe and waiting.', 'ui.scr.coop.goneStay': 'Carry on here', 'ui.scr.coop.goneOwn': 'Back to my own run', 'ui.scr.coop.goneKeep': 'Keep this run instead',
   'ui.scr.coop.keepTitle': 'Keep this run as yours?', 'ui.scr.coop.keepText': 'This factory becomes your run and replaces the one you had. Your previous run cannot be brought back afterwards.',
   // --- chapter card ---
   'ui.scr.ch.no': 'Chapter {n}', 'ui.scr.ch.new': 'New on your desk', 'ui.scr.ch.none': 'Nothing new. You have everything you need.',

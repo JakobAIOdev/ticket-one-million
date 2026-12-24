@@ -16,8 +16,9 @@ type Tab = (typeof TABS)[number]['id'];
 export const coopTab = signal<Tab>('host');
 const store = () => localStorage;
 const standardUrl = () => defaultUrl(location.hostname, location.protocol === 'https:');
-/** Room code as typed, kept while the page lives so that "try again" does not lose it. */
-const roomInput = signal('');
+/** Room code as typed, kept for this tab so that neither "try again" nor a reload loses it. */
+const ROOM_KEY = 'ticket.room';
+const roomInput = signal((() => { try { return validRoom(sessionStorage.getItem(ROOM_KEY)) ?? ''; } catch { return ''; } })());
 
 /** Name badge: colour ring plus a symbol, so nobody has to tell teammates apart by colour alone. */
 export function Badge({ color, class: c }: { color: number; class?: string }) {
@@ -39,6 +40,7 @@ export function CoopScreen() {
     setEdit(false);
     if (tab === 'host') { ui.host.net.host(url, name, PLAYER_COLORS[prefs.color]!).catch(() => { /* shown through status and error */ }); return; }
     const room = validRoom(roomInput.value); if (!room) { setEdit(true); setBad('room'); ui.play('deny'); return; }
+    try { sessionStorage.setItem(ROOM_KEY, room); } catch { /* blocked */ }
     ui.host.net.join(url, room, name, PLAYER_COLORS[prefs.color]!).catch(() => { /* same */ });
   };
   const leave = () => { setAsk(false); ui.host.net.leave(); };
