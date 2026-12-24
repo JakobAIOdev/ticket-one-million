@@ -10,10 +10,13 @@ export interface Extra {
   want: [number, number, number, number];
   /** Seconds a jam still lasts; 0 = running. */
   jam: number;
+  /** Seconds without work; the status icon only appears after a moment. */
+  starve: number;
 }
 export interface Flight { item: Item; from: number; to: number; at: number }
-export interface Job { src: number; dst: number; phase: 0 | 1 | 2; wait: number }
-export interface PlayerClock { op: number; shove: number; throw: number }
+export interface Job { src: number; dst: number; phase: 0 | 1 | 2; /** Items promised to dst. */ n: number; wait: number }
+/** Ticks from which the player may act again. */
+export interface PlayerClock { op: number; shove: number }
 export type BuffId = 'gong' | 'confetti' | 'metronome' | 'lunch' | 'bus' | 'child' | 'gold';
 
 export interface Tally {
@@ -50,5 +53,6 @@ export interface SimState extends GameState {
   /** Item id of the golden 27B, null when none exists. */
   form27: number | null;
   endingTime: number;
-  acc: { people: number; money: number };
+  /** Smoothed value of the forms reaching counters. */
+  avgValue: number;
 }
