@@ -14,7 +14,7 @@ import { NameTag } from './avatars-tag';
 
 /** Presence x/y/z = feet of the player, yaw 0 looks to -Z, positive pitch looks up. */
 const EMOTES: readonly EmoteId[] = ['wave', 'cheer', 'point', 'facepalm', 'dance'];
-const HEIGHT = 1.72, RADIUS = 0.36;
+const HEIGHT = 1.72, RADIUS = 0.36, NEAR = 0.55;
 const PROP: Record<Presence['mode'], PropId | null> = { walk: null, build: 'blueprint', demolish: 'mallet', link: 'plug' };
 
 class Avatar {
@@ -23,6 +23,8 @@ class Avatar {
   readonly pose: Pose3 = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
   leaving = false;
   gone = false;
+  /** Has been on stage; the root may still be hidden while the camera is inside. */
+  shown = false;
   private readonly hull = new THREE.Group();
   private readonly body: Body;
   private readonly rig: HandRig;
@@ -62,7 +64,7 @@ class Avatar {
     if (p) jumped = this.buffer.push(now, p.x, p.y, p.z, p.yaw, p.pitch);
     if (!this.buffer.sample(now, q)) return;
     if (jumped || !this.placed) { this.bodyYaw = q.yaw; this.vx = this.vz = 0; this.placed = true; }
-    this.root.visible = true;
+    this.root.visible = this.shown = true;
     const y = Math.max(q.y, ground.groundHeight(q.x, q.z));
     this.root.position.set(q.x, y, q.z);
 
@@ -158,6 +160,8 @@ class Avatar {
     if (this.leaving) this.gone = this.pop.step(-0.25, dt * 1.5) < 0.02;
     else this.pop.step(1, dt);
     this.root.scale.setScalar(Math.max(0.001, this.pop.x));
+    // Players do not collide. From inside a colleague one would see nothing but coat.
+    if (Math.hypot(cam.x - q.x, cam.z - q.z) < NEAR && cam.y > y - 0.2 && cam.y < y + HEIGHT + 0.4) this.root.visible = false;
   }
 
   dispose(): void {
@@ -200,7 +204,7 @@ export function createAvatars(ctx: RenderCtx, net: NetSession, world: WorldView)
         // A changed colour simply leaves and re-enters in the new coat.
         if (!p || !s || !s.online || colorOf(s) !== a.color) a.leaving = true;
         a.update(dt, now, p, s, world, cam);
-        if (a.gone || (a.leaving && !a.root.visible)) { a.dispose(); avatars.delete(id); }
+        if (a.gone || (a.leaving && !a.shown)) { a.dispose(); avatars.delete(id); }
       }
     },
     pick(o, d, max) {

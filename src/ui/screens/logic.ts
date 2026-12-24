@@ -25,8 +25,9 @@ export interface CoopPrefs { name: string; color: number; url: string }
 export const COOP_KEY = 'ticket.coop';
 interface Store { getItem(k: string): string | null; setItem(k: string, v: string): void }
 export const defaultUrl = (host: string, secure = false): string => `${secure ? 'wss' : 'ws'}://${host || 'localhost'}:${DEFAULT_PORT}`;
-export function loadPrefs(store: () => Store, url: string): CoopPrefs {
-  const p: CoopPrefs = { name: '', color: 0, url };
+/** `color`: badge of somebody who has not chosen one yet; not the same for everybody, or whole crews turn up in blue. */
+export function loadPrefs(store: () => Store, url: string, color = 0): CoopPrefs {
+  const p: CoopPrefs = { name: '', color, url };
   try {
     const o = JSON.parse(store().getItem(COOP_KEY) ?? 'null') as Partial<Record<keyof CoopPrefs, unknown>> | null;
     if (!o || typeof o !== 'object') return p;

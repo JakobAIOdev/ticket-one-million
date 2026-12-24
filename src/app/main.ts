@@ -9,6 +9,7 @@ import { createPlayer } from '@/player';
 import { createSim } from '@/sim';
 import { mountUi } from '@/ui';
 import { notifySaved } from '@/ui/hud';
+import { screen } from '@/ui/store';
 import { configureRenderer, createComposer, createWorld } from '@/world';
 import type { RenderCtx } from '@/shared/render';
 import { SPAWN, type UiHost } from '@/shared/types';
@@ -74,6 +75,22 @@ function start(): void {
   document.addEventListener('visibilitychange', () => { if (document.hidden) saver.save(); else saver.shown(); });
   // A timer instead of the frame loop: a host in a background tab gets no frames but keeps working for the others.
   setInterval(() => { if (!document.hidden || net.status === 'hosting') saver.save(); }, AUTOSAVE_S * 1000);
+
+  // Everybody starts at the same spot; newcomers step to the side instead of standing inside a colleague.
+  let there = false;
+  net.onChange(() => {
+    if (net.world === 'own') { there = false; return; }
+    // The host is gone for good: say so at once, since nothing done from here on is saved unless the player keeps it.
+    if (there && net.status === 'offline' && net.error && screen.value !== 'title' && screen.value !== 'finale') ui.open('coop');
+    if (net.status === 'offline') there = false;
+    if (there || net.status !== 'joined') return;
+    there = true;
+    const taken = [...net.presence.values()], free = (x: number): boolean => taken.every((p) => Math.hypot(p.x - x, p.z - SPAWN.z) > 1.2);
+    const seat = [...sim.state.players.values()].filter((p) => p.online).map((p) => p.id).sort().indexOf(sim.me);
+    const spots = [1, -1, 2, -2, 3, -3, 4, -4].map((i) => SPAWN.x + i * 1.6);
+    const order = spots.map((_, i) => spots[(i + Math.max(0, seat)) % spots.length]!);
+    player.teleport(order.find(free) ?? SPAWN.x, SPAWN.z);
+  });
 
   const ear = { x: 0, y: 0, z: 0, yaw: 0 };
   let last = performance.now(), title = 0;

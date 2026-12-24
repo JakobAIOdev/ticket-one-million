@@ -35,6 +35,7 @@ export function relayUrl(input: string): string | null {
   try {
     const u = new URL(s);
     if (u.protocol !== 'ws:' && u.protocol !== 'wss:') return null;
+    if (/[\s%]/.test(u.hostname)) return null; // Chrome accepts "ws://some words"
     if (u.protocol === 'ws:' && !u.port && !/^ws:\/\/[^/]*:\d+(\/|$)/i.test(s)) u.port = String(DEFAULT_PORT);
     u.hash = '';
     return u.href;

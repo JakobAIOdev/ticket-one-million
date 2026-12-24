@@ -55,6 +55,23 @@ describe('identity', () => {
   });
 });
 
+describe('seats', () => {
+  it('are taken from connections that never introduce themselves', async () => {
+    const h = await host(createSim(1), { speed: 20 }), silent: WebSocket[] = [];
+    let closed = 0;
+    for (let i = 0; i < 7; i++) {
+      const w = new WebSocket(url);
+      w.onopen = () => w.send(JSON.stringify({ t: 'join', r: 1, v: `1.${h.local.state.version}`, room: h.net.room }));
+      w.onclose = () => { closed++; };
+      silent.push(w);
+    }
+    await until('all seven shown out', () => closed === 7);
+    const g = await guest(h.net.room!);
+    expect(g.net.status).toBe('joined');
+    h.stop(); g.stop();
+  });
+});
+
 describe('old guests in a world', () => {
   /** A hosted game whose autosave was written while a guest held the golden 27B. */
   function hostedSave(): string {

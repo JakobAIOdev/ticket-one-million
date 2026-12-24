@@ -84,6 +84,8 @@ const PING_MS = 2000;
 const PUMP_MS = 50;
 const PUMP_IDLE_MS = 120; // frames missing for this long: the tab is hidden
 const MAX_STRIKES = 20;
+/** Whoever has not introduced himself by then only occupies a seat. */
+const HELLO_MS = 15_000;
 /** The sim refuses new players beyond this many records, offline ones included. */
 const MAX_RECORDS = 64;
 /** Commands per second and guest. The guest limits itself a little lower, so honest players never lose one. */
@@ -105,7 +107,7 @@ interface Guest {
   wantSnap: boolean; snapAt: number; snapPause: number; lastSnap: number;
   out: Outgoing | null;
 }
-interface Conn { guest: Guest | null; strikes: number; cmds: Bucket; hellos: Bucket }
+interface Conn { guest: Guest | null; at: number; strikes: number; cmds: Bucket; hellos: Bucket }
 interface HostState {
   kind: 'host';
   link: Link | null;
@@ -388,7 +390,7 @@ export function createNet(local: Sim, options: NetOptions = {}): Net {
     guests: new Map(), conns: new Map(), snapId: 0, mine: null, dirty: new Set(), presenceOutAt: 0,
   });
   const newConn = (): Conn => ({
-    guest: null, strikes: 0, cmds: new Bucket(HOST_CMD[0], HOST_CMD[1], now()), hellos: new Bucket(0.5, 4, now()),
+    guest: null, at: now(), strikes: 0, cmds: new Bucket(HOST_CMD[0], HOST_CMD[1], now()), hellos: new Bucket(0.5, 4, now()),
   });
 
   function hostControl(s: HostState, c: RelayControl): void {
@@ -573,6 +575,7 @@ export function createNet(local: Sim, options: NetOptions = {}): Net {
   function hostHousekeeping(s: HostState, t: number): void {
     if (status === 'hosting') {
       for (const g of [...s.guests.values()]) if (g.conn === null && t - g.goneAt > T.leaveGraceMs) removeGuest(s, g);
+      for (const [n, c] of s.conns) if (!c.guest && t - c.at > HELLO_MS) { c.at = t; s.link?.send(`k${n}:silent`); }
     }
     if (!s.dirty.size || t - s.presenceOutAt < PRESENCE_MS) return;
     s.presenceOutAt = t;

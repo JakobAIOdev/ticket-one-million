@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'preact';
 import { signal } from '@preact/signals';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { t } from '@/shared/i18n';
 import { cleanName } from '@/net/protocol';
 import { PLAYER_COLORS } from '@/shared/render';
@@ -28,7 +28,7 @@ export function Badge({ color, class: c }: { color: number; class?: string }) {
 
 export function CoopScreen() {
   const net = useNet(), tab = coopTab.value;
-  const [prefs, setPrefs] = useState<CoopPrefs>(() => loadPrefs(store, standardUrl()));
+  const [prefs, setPrefs] = useState<CoopPrefs>(() => loadPrefs(store, standardUrl(), Math.floor(Math.random() * BADGES.length)));
   const [bad, setBad] = useState<'url' | 'room' | null>(null);
   const [ask, setAsk] = useState(false); const [edit, setEdit] = useState(false);
   const patch = (p: Partial<CoopPrefs>) => { const n = { ...prefs, ...p }; setPrefs(n); savePrefs(store, n); setBad(null); };
@@ -44,6 +44,7 @@ export function CoopScreen() {
     ui.host.net.join(url, room, name, PLAYER_COLORS[prefs.color]!).catch(() => { /* same */ });
   };
   const leave = () => { setAsk(false); ui.host.net.leave(); };
+  useEffect(() => { savePrefs(store, prefs); }, []); // the badge drawn above stays the same from now on
   const locked = net.status === 'connecting' || net.status === 'hosting' || net.status === 'joined' || net.status === 'reconnecting';
   // Once connected there is only one page; the dividers follow the role.
   const shown: Tab = net.status === 'hosting' ? 'host' : net.status === 'joined' ? 'join' : tab;
