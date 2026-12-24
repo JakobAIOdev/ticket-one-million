@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { STAT_BASE } from '@/content/effects';
-import { MACHINES } from '@/content/machines';
+import { COUNTER_COVER, MACHINES } from '@/content/machines';
 import { OBJECTIVES } from '@/content/objectives';
 import { PERMITS } from '@/content/permits';
 import { UPGRADES } from '@/content/upgrades';
@@ -86,8 +86,22 @@ describe('goods', () => {
     for (const open of [false, true]) {
       const { sim, s, build } = withUpgrades(3, open ? { openDoors: 1 } : {}), uid = build('counter', 0, 0); s.players.get('local')!.carry = goods(s, 1, 'form');
       const r = sim.dispatch({ type: 'put', uid, max: 1 }); expect(r).toEqual(open ? { ok: true, count: 1 } : { ok: false, reason: 'invalid' });
-      run(sim, 5); const mods = computeMods(s); expect(s.stats.served).toBeCloseTo(open ? mods.acceptUnstamped * mods.peoplePerForm : 0);
+      run(sim, 5); const mods = computeMods(s); expect(s.stats.served).toBeCloseTo(open ? mods.acceptUnstamped * mods.peoplePerForm * COUNTER_COVER.counter! : 0);
     }
+  });
+  test('bigger counters get more people out of the same form', () => {
+    const served = (def: MachineId) => { const { sim, s, build } = sandbox(5), uid = build(def, 0, 0); build('fileFurnace', -20, 0); s.players.get('local')!.carry = goods(s, 1); ok(sim, { type: 'put', uid, max: 1 }); run(sim, 3); return s.stats.served; };
+    const table = served('foldingTable'); expect(table).toBeGreaterThan(0);
+    for (const def of ['counter', 'doubleCounter', 'driveIn', 'megaCounter'] as const) expect(served(def) / table, def).toBeCloseTo(COUNTER_COVER[def]!, 2);
+  });
+  test('interns bring to a shelf or tube only what the machine at its end can use', () => {
+    const { sim, s, build, at } = sandbox(5); build('fileFurnace', -20, 0); build('internOffice', 6, 4);
+    const counter = build('counter', 0, 0), shelf = build('storage', 0, 2), tube = build('tubeMail', 0, 3), far = build('tubeMail', 0, 8), bin = build('paperTree', 4, 6), printer = build('printer', 8, 8);
+    ok(sim, { type: 'link', uid: far, to: tube }); s.crowd = -1e6;
+    at(printer).output = goods(s, 8, 'form'); at(bin).output = goods(s, 8, 'paper'); run(sim, 60);
+    for (const uid of [counter, shelf, tube, far]) expect([...at(uid).input, ...at(uid).output].filter((i) => i.kind !== 'stamped'), at(uid).def).toEqual([]);
+    const bot = build('stampBot', 10, 4); at(bot).output = goods(s, 8, 'stamped'); run(sim, 60);
+    expect([counter, shelf, tube, far].reduce((n, uid) => n + at(uid).input.length + at(uid).output.length, 0)).toBeGreaterThan(0); checkInvariants(s);
   });
   test('a throw serves one stamped form and pays', () => {
     const { sim, s } = sandbox(1), mods = computeMods(s); const p = s.players.get('local')!; p.carry = [...goods(s, 1, 'paper'), ...goods(s, 1, 'stamped', 3), ...goods(s, 1, 'form')]; const money = s.money = 0;
@@ -207,14 +221,15 @@ describe('events', () => {
 
 test('objectives already met are skipped, each step waits only for its own goal', () => {
   const { sim, s, build } = sandbox(5); let x = -40, y = -28, tall = 0;
-  const place = (id: MachineId) => { const d = MACHINES[id]; if (x + d.w > 40) { x = -40; y += tall; tall = 0; } build(id, x, y); x += d.w; tall = Math.max(tall, d.h); };
+  const hub: number[] = [], place = (id: MachineId) => { const d = MACHINES[id]; if (x + d.w > 40) { x = -40; y += tall; tall = 0; } if (id === 'tubeMail') hub.push(build(id, x, y)); else build(id, x, y); x += d.w; tall = Math.max(tall, d.h); };
   // Nothing done yet: the chain rests on the first goal, whatever the later ones say.
   run(sim, 1); expect(s.objective!.id).toBe(OBJECTIVES[0]!.id);
   for (const id of MACHINE_IDS) if (id !== 'belt') place(id);
   for (let i = 0; i < 5; i++) place('belt'); for (let i = 0; i < 6; i++) { place('printer'); place('peopleCannon'); place('fileFurnace'); }
   for (let i = 0; i < 5; i++) place('rope');
+  while (hub.length < 4) place('tubeMail'); for (const uid of hub.slice(1)) ok(sim, { type: 'link', uid, to: hub[0]! });
   for (const u of UPGRADES) s.upgrades[u.id] = u.maxLevel;
-  Object.assign(s.stats, { served: 999_999, thrown: 1e6, perfect: 1e6 }); s.tally.levelUps = 1e6; s.tally.cannonShots = 1e6; s.tally.tubeSends = 1e6;
+  Object.assign(s.stats, { served: 999_999, thrown: 1e6, perfect: 1e6 }); s.tally.levelUps = 1e6; s.tally.copies = 1e6; s.tally.cannonShots = 1e6; s.tally.tubeSends = 1e6;
   for (const id of MACHINE_IDS) s.tally.operated[id] = 1e6; s.tally.servedBy = { foldingTable: 1e6 }; s.tally.refined = { laminated: 1e6, bound: 1e6, sealed: 1e6 };
   expect(sim.load(sim.save())).toBe(true); const t = st(sim), before = t.money; t.mood = 100; run(sim, 2); t.mood = 100; run(sim, 1);
   expect(OBJECTIVES[t.objectiveIndex]?.id).toBe('chapter6'); expect(t.money - before).toBeLessThan(OBJECTIVES.reduce((n, o) => n + o.reward, 0)); // only the announced goal pays

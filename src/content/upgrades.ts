@@ -42,7 +42,7 @@ export const UPGRADES: readonly UpgradeData[] = [
     ['serviceContract', 5, 4, 3, 180_000, 5, 'wrench', ['bulkDiscount'], [['levelCostMult', 'mul', 0.9]]],
     ['tubeNetwork', 5, 4, 3, 140_000, 5, 'tube', ['beltGrease'], [['tubeSpeed', 'mul', 1.5]]],
     ['selfRepair', 5, 4, 1, 120_000, 1, 'wrench', ['emergencyPower'], [['selfRepair', 'add', 1]]],
-    ['overclock', 6, 5, 1, 1_300_000, 1, 'gauge', ['turbine'], [['speedAll', 'mul', 1.25], ['powerUse', 'mul', 1.5]]],
+    ['overclock', 6, 5, 1, 800_000, 1, 'gauge', ['turbine'], [['speedAll', 'mul', 1.25], ['powerUse', 'mul', 1.5]]],
   ]),
   ...branch('forms', [
     ['smallPrint', 1, 1, 5, 8, 3.2, 'form', [], [['peoplePerForm', 'mul', 1.15]]],
@@ -55,9 +55,9 @@ export const UPGRADES: readonly UpgradeData[] = [
     ['goldPolish', 4, 4, 3, 180_000, 5, 'gold', ['goldRush'], [['goldenValue', 'add', 2]]],
     ['threadBinding', 5, 4, 3, 290_000, 5, 'book', ['thickFoil'], [['bindValue', 'add', 0.1]]],
     ['tonerMagic', 5, 4, 3, 140_000, 5, 'copy', ['doublePrint'], [['copyValue', 'add', 0.07]]],
-    ['stateForm', 5, 5, 3, 980_000, 3, 'globe', ['massForm'], [['peoplePerForm', 'mul', 1.1]]],
-    ['realGold', 6, 5, 3, 980_000, 3, 'seal', ['threadBinding'], [['sealValue', 'add', 0.15]]],
-    ['thirdCopy', 6, 5, 1, 1_400_000, 1, 'copy', ['tonerMagic'], [['copyCount', 'add', 1]]],
+    ['stateForm', 5, 5, 3, 550_000, 3, 'globe', ['massForm'], [['peoplePerForm', 'mul', 1.1]]],
+    ['realGold', 6, 5, 3, 400_000, 3, 'seal', ['threadBinding'], [['sealValue', 'add', 0.25]]],
+    ['thirdCopy', 6, 5, 1, 250_000, 1, 'copy', ['tonerMagic'], [['copyCount', 'add', 1]]],
   ]),
   ...branch('counters', [
     ['fees', 1, 1, 5, 9, 3.2, 'coin', [], [['money', 'mul', 1.15]]],
@@ -66,8 +66,8 @@ export const UPGRADES: readonly UpgradeData[] = [
     ['openDoors', 3, 3, 1, 25_000, 1, 'door', ['tipJar'], [['acceptUnstamped', 'add', 0.35]]],
     ['expressFee', 3, 3, 4, 14_000, 4, 'coin', ['fees'], [['money', 'mul', 1.15]]],
     ['counterCluster', 4, 4, 2, 120_000, 6, 'window', ['openDoors'], [['counterAdjacency', 'add', 0.1]]],
-    ['multiWindow', 4, 4, 2, 180_000, 8, 'window', ['tipJar'], [['counterBatch', 'add', 1]]],
-    ['luxuryTax', 5, 5, 4, 1_300_000, 3, 'coin', ['expressFee'], [['money', 'mul', 1.15]]],
+    ['multiWindow', 4, 4, 2, 120_000, 8, 'window', ['tipJar'], [['counterBatch', 'add', 1]]],
+    ['luxuryTax', 5, 5, 4, 500_000, 3, 'coin', ['expressFee'], [['money', 'mul', 1.15]]],
   ]),
   ...branch('people', [
     ['elbow', 1, 1, 3, 8, 5, 'elbow', [], [['shovePull', 'add', 4]]],
@@ -79,8 +79,8 @@ export const UPGRADES: readonly UpgradeData[] = [
     ['goodVibes', 3, 3, 1, 22_000, 1, 'heart', ['signage'], [['flowMood', 'add', 0.5]]],
     ['greasedSlide', 4, 4, 3, 180_000, 5, 'slide', ['signage'], [['flowMult', 'mul', 1.25]]],
     ['pigeonSchool', 4, 4, 3, 180_000, 5, 'pigeon', ['oddMagnet'], [['pigeonValue', 'mul', 1.5]]],
-    ['directMail', 5, 4, 1, 420_000, 1, 'cannon', ['greasedSlide'], [['cannonQueue', 'add', 0.75]]],
-    ['safetyNet', 6, 5, 3, 980_000, 3, 'net', ['greasedSlide'], [['flowMult', 'mul', 1.3]]],
+    ['directMail', 5, 4, 1, 420_000, 1, 'cannon', ['greasedSlide'], [['cannonQueue', 'add', 1.25]]],
+    ['safetyNet', 6, 5, 3, 500_000, 3, 'net', ['greasedSlide'], [['flowMult', 'mul', 1.3]]],
   ]),
   ...branch('staff', [
     ['goodCoffee', 1, 2, 4, 140, 5, 'cup', [], [['moodBase', 'add', 5]]],
@@ -92,7 +92,7 @@ export const UPGRADES: readonly UpgradeData[] = [
     ['catTreats', 3, 3, 2, 11_000, 6, 'cat', ['goodCoffee'], [['catMult', 'add', 0.5]]],
     ['gongPractice', 3, 3, 3, 14_000, 5, 'gong', ['partyBudget'], [['gongTime', 'add', 10]]],
     ['tableFootball', 4, 3, 1, 34_000, 1, 'football', ['goodCoffee'], [['moodFloor', 'add', 45]]],
-    ['overtimePizza', 5, 4, 2, 290_000, 6, 'pizza', ['tableFootball'], [['moodPower', 'add', 0.5]]],
+    ['overtimePizza', 5, 4, 2, 290_000, 6, 'pizza', ['tableFootball'], [['moodPower', 'add', 0.5], ['speedAll', 'mul', 1.1]]],
   ]),
 ];
 export const UPGRADE_BY_ID: ReadonlyMap<string, UpgradeData> = new Map(UPGRADES.map((u) => [u.id, u]));

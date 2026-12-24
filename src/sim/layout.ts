@@ -1,6 +1,6 @@
 import { MACHINES } from '@/content/machines';
 import { footprint, portAt, STEP } from '@/shared/grid';
-import type { Dir, Machine, MachineDef, MachineId } from '@/shared/types';
+import type { Dir, ItemKind, Machine, MachineDef, MachineId } from '@/shared/types';
 import type { Extra, SimState } from './state';
 import { TUNNEL_RANGE } from './tuning';
 
@@ -23,6 +23,8 @@ export interface Node {
   /** Items in the output already claimed by interns. */
   claimed: number;
   neighbours: number;
+  /** Shelves, tubes and cannons: what the machine at the far end works with, null when they lead nowhere. */
+  wants: ItemKind | null;
   cx: number; cz: number; radius: number;
 }
 export const key = (x: number, y: number): number => (x + 512) * 1024 + (y + 512);
@@ -58,7 +60,7 @@ export class Layout {
       const def = MACHINES[m.def], f = footprint(def, m.dir);
       for (let i = 0; i < f.w; i++) for (let j = 0; j < f.h; j++) this.cells.set(key(m.x + i, m.y + j), m);
       this.nodes.set(m.uid, {
-        m, x: s.extra.get(m.uid)!, def, role: roleOf(def), outs: [], fed: false, linked: false, feeders: 0, inc: 0, claimed: 0, neighbours: 0,
+        m, x: s.extra.get(m.uid)!, def, role: roleOf(def), outs: [], fed: false, linked: false, feeders: 0, inc: 0, claimed: 0, neighbours: 0, wants: null,
         cx: (m.x + f.w / 2) * 2, cz: (m.y + f.h / 2) * 2, radius: Math.max(f.w, f.h) + 0.4,
       });
     }
@@ -73,6 +75,7 @@ export class Layout {
       }
       if (n.role === 'counter') n.neighbours = this.countNeighbours(n);
     }
+    for (const n of this.nodes.values()) if (n.role === 'storage' || n.role === 'tube' || n.role === 'cannon') n.wants = this.farEnd(n);
     for (const f of s.flights) { const n = this.nodes.get(f.to); if (n) n.inc++; }
     for (const j of s.jobs) {
       if (j.phase > 0) { const n = this.nodes.get(j.dst); if (n) n.inc += j.n; }
@@ -83,6 +86,17 @@ export class Layout {
     this.stations = this.order.filter((n) => n.role !== 'belt' && n.role !== 'passive' && n.role !== 'gadget');
   }
   private connect(from: Node, to: Node, side: Dir): void { from.outs.push({ node: to, side }); from.linked = true; to.fed = true; to.feeders++; }
+
+  /** Follows belts, shelves and links to the first machine that uses goods up or changes them. */
+  private farEnd(from: Node): ItemKind | null {
+    let n: Node | undefined = from;
+    for (let i = 0; i < 500 && n; i++) {
+      if (n.def.consumes) return n.def.consumes;
+      if (n.role === 'cannon' && n.m.link === null) return 'stamped';
+      n = (n.role === 'tube' || n.role === 'cannon') && n.m.link !== null ? this.nodes.get(n.m.link) : n.outs.find((o) => o)?.node;
+    }
+    return null;
+  }
 
   private takesFrom(n: Node, x: number, y: number, side: Dir): boolean {
     const { m, def } = n;

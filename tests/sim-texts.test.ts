@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { MACHINE_IDS } from '@/shared/types';
-import { MACHINES } from '@/content/machines';
+import { COUNTER_COVER, MACHINES } from '@/content/machines';
 import { STAT_BASE, type Effect } from '@/content/effects';
 import { UPGRADES } from '@/content/upgrades';
 import { PERMITS } from '@/content/permits';
@@ -85,4 +85,7 @@ test('machine texts quote the base value of refinements', () => {
   for (const [id, stat] of [['laminator', 'laminateValue'], ['binder', 'bindValue'], ['goldSealer', 'sealValue'], ['copier', 'copyValue']] as const) {
     expect(Object.entries(en).filter(([k]) => k.startsWith(`machine.${id}.`)).some(([, v]) => says(v, pct(STAT_BASE[stat]))), `${id} should say ${pct(STAT_BASE[stat])}`).toBe(true);
   }
+});
+test('counter texts quote how many people a form covers there', () => {
+  for (const [id, cover] of Object.entries(COUNTER_COVER)) if (cover !== 1) expect(says(en[`machine.${id}.hint`]!, `${cover}x`), id).toBe(true);
 });

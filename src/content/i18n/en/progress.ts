@@ -17,9 +17,9 @@ export const upgrades = table('upgrade', ['name', 'desc'], {
   handTruck: ['Hand Truck', '+10 carrying capacity per level. Squeaks on the left.'],
   metronome: ['Metronome', 'Every perfect stamp speeds up all machines for a moment.'],
   // machines
-  autoBin: ['Self-Emptying Bins', 'Waste paper bins work on their own. Nobody asks how.'],
-  autoPress: ['Self-Pulling Levers', 'Hand presses work on their own.'],
-  autoDesk: ['Ghost Stampers', 'Stamp desks work on their own. Payroll has questions.'],
+  autoBin: ['Self-Emptying Bins', 'Waste paper bins work on their own, at half speed. Nobody asks how.'],
+  autoPress: ['Self-Pulling Levers', 'Hand presses work on their own, at half speed. They sigh a little.'],
+  autoDesk: ['Ghost Stampers', 'Stamp desks work on their own, at half speed. Payroll has questions.'],
   oiling: ['A Drop of Oil', '+10% speed for all machines per level.'],
   paperFlow: ['Paper by the Metre', '+15% speed for all paper machines per level.'],
   printFlow: ['Fast-Drying Ink', '+15% speed for all printing machines per level.'],
@@ -48,7 +48,7 @@ export const upgrades = table('upgrade', ['name', 'desc'], {
   threadBinding: ['Thread Binding', 'Binding adds a further +10% value per level.'],
   tonerMagic: ['Better Toner', 'Copies keep a further +7% of the original value per level.'],
   stateForm: ['National Form', 'Each form covers 10% more people per level. The sea gets a separate annex.'],
-  realGold: ['Actual Gold', 'Gold seals add a further +15% value per level. Until now it was mustard.'],
+  realGold: ['Actual Gold', 'Gold seals add a further +25% value per level. Until now it was mustard.'],
   thirdCopy: ['One for the Archive', 'Copiers make 3 forms out of 1 instead of 2.'],
   // counters
   fees: ['Processing Fee', '+15% Groschen from everyone served per level.'],
@@ -69,7 +69,7 @@ export const upgrades = table('upgrade', ['name', 'desc'], {
   goodVibes: ['Spring in Their Step', 'A good mood now also raises flow, by up to 50%.'],
   greasedSlide: ['Polished Slides', '+25% flow from all sources per level.'],
   pigeonSchool: ['Pigeon School', 'Pigeons cover 50% more people per form per level. Homework is eaten.'],
-  directMail: ['Direct Mail', 'Form cannons can serve the queue directly, at 75% of what a counter manages.'],
+  directMail: ['Direct Mail', 'Form cannons can serve the queue directly, without any flow, at 125% of what a folding table manages.'],
   safetyNet: ['Safety Net', '+30% flow per level. It was always planned, says planning.'],
   // staff
   goodCoffee: ['Better Beans', '+5 mood per level.'],
@@ -77,11 +77,11 @@ export const upgrades = table('upgrade', ['name', 'desc'], {
   internShoes: ['Proper Shoes', '+25% intern walking speed per level.'],
   internBackpack: ['Intern Backpacks', 'Interns carry +2 items per level. Lunch no longer counts as an item.'],
   bunkBeds: ['Bunk Beds', '+1 intern per intern office per level.'],
-  crashCourse: ['Crash Course', 'Interns also operate manual machines. The course lasts one crash.'],
+  crashCourse: ['Crash Course', 'With interns around, self-working bins, presses and desks run at full speed. The course lasts one crash.'],
   catTreats: ['Cat Treats', 'Office cats raise the mood by a further +50% per level.'],
   gongPractice: ['Gong Practice', 'The gong works 10 seconds longer per level.'],
   tableFootball: ['Table Football', 'The mood never drops below 45. Accounting plays in goal.'],
-  overtimePizza: ['Overtime Pizza', 'The mood has a 50% stronger effect on everything per level.'],
+  overtimePizza: ['Overtime Pizza', 'Per level: all machines run 10% faster, and a good mood speeds up staff and counters 50% more.'],
 });
 
 export const permits = table('permit', ['name', 'desc'], {
@@ -117,7 +117,7 @@ export const achievements = table('achievement', ['name', 'desc'], {
   combo15: ['In the Rhythm', 'Make 15 perfect stamps in a row.'],
   handStamped500: ['Strong Forearm', 'Stamp 500 forms by hand.'],
   thrower: ['Air Mail', 'Throw 25 forms at people who needed them.'],
-  pitcher: ['Office Olympics', 'Throw 250 forms at people who needed them.'],
+  pitcher: ['Office Olympics', 'Throw 250 forms. The last few people had asked for it.'],
   elbowsOut: ['Gentle Encouragement', 'Shove people forward 30 times.'],
   elbowGrease: ['Less Gentle Encouragement', 'Shove people forward 300 times.'],
   builder: ['Extension Without a Permit', 'Build 25 machines.'],

@@ -14,11 +14,18 @@ export const FEE = [1, 1, 1, 1, 1, 1] as const;
  * Values at the end of each chapter; in between it changes gradually, so nothing drops when a chapter begins.
  */
 export const FLOW_DISTANCE = [1, 1, 0.75, 0.25, 0.09, 0.08] as const;
-export function flowDistance(chapter: number, remaining: number): number {
+/**
+ * Whoever has waited longer brings a thicker case, so the same form covers fewer people. Hits every counter and every throw alike;
+ * the big machines, refinement and new forms are the answer to it. Gradual like FLOW_DISTANCE.
+ */
+export const CASE_COVER = [1, 1, 1, 0.75, 0.5, 0.5];
+function ease(table: readonly number[], chapter: number, remaining: number): number {
   if (chapter < 3) return 1;
-  const from = CHAPTER_END[chapter - 2]!, to = CHAPTER_END[chapter - 1]!, a = FLOW_DISTANCE[chapter - 2]!, b = FLOW_DISTANCE[chapter - 1]!;
+  const from = CHAPTER_END[chapter - 2]!, to = CHAPTER_END[chapter - 1]!, a = table[chapter - 2]!, b = table[chapter - 1]!;
   return a + (b - a) * Math.min(1, Math.max(0, (from - remaining) / (from - to)));
 }
+export const flowDistance = (chapter: number, remaining: number): number => ease(FLOW_DISTANCE, chapter, remaining);
+export const caseCover = (chapter: number, remaining: number): number => ease(CASE_COVER, chapter, remaining);
 /** Smallest event payout per chapter. */
 export const EVENT_BASE = [25, 200, 2500, 25_000, 250_000, 500_000] as const;
 /** Payout of an event in seconds of current income. */

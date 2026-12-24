@@ -1,6 +1,6 @@
 import { ACHIEVEMENTS } from '@/content/achievements';
 import type { Mods } from '@/content/effects';
-import { MACHINES } from '@/content/machines';
+import { COUNTER_COVER, MACHINES } from '@/content/machines';
 import { OBJECTIVES, PERMIT_MILESTONES } from '@/content/objectives';
 import { PERMIT_BY_ID } from '@/content/permits';
 import { UPGRADE_BY_ID } from '@/content/upgrades';
@@ -18,7 +18,7 @@ import { deserialize, hashState, serialize } from './save';
 import type { Job, PlayerClock, SimState } from './state';
 import {
   BELT_GAP, BELT_SPEED, CANNON_SALVO, COPY_MIN, EVENT_BASE, EVENT_CHAPTER, EVENT_SECONDS, EVENT_TIME, FEE, ENDING_TICKS, FINALE_POS, HAND_OVER_TICKS,
-  INSPECTOR_PERMITS, INTERN_SPEED, flowDistance, LEVEL_COST, LEVEL_POWER, SHIFT_START_MONEY, LEVEL_SPEED, MAX_LEVEL, SHOVE_SECONDS,
+  INSPECTOR_PERMITS, INTERN_SPEED, caseCover, flowDistance, LEVEL_COST, LEVEL_POWER, SHIFT_START_MONEY, LEVEL_SPEED, MAX_LEVEL, SHOVE_SECONDS,
 } from './tuning';
 
 const DT = SIM_DT;
@@ -183,7 +183,7 @@ export class Engine implements Sim {
         if (i < 0) return fail('empty'); if (dry) return OK;
         const item = p.carry.splice(i, 1)[0]!; s.stats.thrown++; s.tally.consumed++;
         s.crowd += this.mods.throwPull; this.emit('carry', { player: pid, reason: 'throw' });
-        this.serve(null, 'throw', item.value * this.mods.throwMult * this.mods.peoplePerForm, item.golden); return OK;
+        this.serve(null, 'throw', item.value * this.mods.throwMult * this.covers(), item.golden); return OK;
       }
       case 'dropCarry': {
         if (!p.carry.length) return fail('empty'); if (dry) return OK;
@@ -516,20 +516,22 @@ export class Engine implements Sim {
     const m = n.m, s = this.state, mods = this.mods, { power, hurry, cheer, lunch } = this.now;
     if (!m.input.length) { m.progress = 0; this.setStatus(n, 'noInput'); return 0; }
     const speed = LEVEL_SPEED[m.level - 1]! * hurry * (n.def.power < 0 ? power : 1) * mods.speedCounter * cheer * lunch * (1 + n.neighbours * mods.counterAdjacency);
-    const could = (speed / n.def.cycle) * mods.counterBatch * mods.peoplePerForm * s.avgValue;
+    const could = (speed / n.def.cycle) * mods.counterBatch * this.covers() * s.avgValue * (COUNTER_COVER[m.def] ?? 1);
     if (s.crowd <= 0) { this.setStatus(n, 'noPeople'); return could; }
     m.progress += (DT * speed) / n.def.cycle;
     while (m.progress >= 1) {
       if (!m.input.length) { m.progress = 0; break; }
       if (s.crowd <= 0) { m.progress = 1; break; }
-      for (let i = 0; i < mods.counterBatch && m.input.length; i++) this.consume(n, 1, true);
+      for (let i = 0; i < mods.counterBatch && m.input.length; i++) this.consume(n, COUNTER_COVER[m.def] ?? 1, true);
       m.progress -= 1;
     }
     this.setStatus(n, 'ok'); return could;
   }
+  /** People covered by a form of value 1. */
+  private covers(): number { return this.mods.peoplePerForm * caseCover(this.state.chapter, this.state.remaining); }
   private consume(n: Node, factor: number, queue: boolean): void {
     const it = n.m.input.shift()!, s = this.state; s.tally.consumed++;
-    const value = it.value * (it.kind === 'stamped' ? 1 : this.mods.acceptUnstamped), people = value * this.mods.peoplePerForm * factor;
+    const value = it.value * (it.kind === 'stamped' ? 1 : this.mods.acceptUnstamped), people = value * this.covers() * factor;
     if (queue) { s.crowd -= people; s.avgValue += (value - s.avgValue) * 0.02; }
     this.serve(n.m.uid, n.m.def, people, it.golden);
   }
@@ -568,7 +570,7 @@ export class Engine implements Sim {
           const i = next(); if (i < 0) break;
           const it = m.input.splice(i, 1)[0]!; s.tally.consumed++; s.tally.cannonShots++;
           this.emit('launched', { from: m.uid, to: m.uid, item: it });
-          this.serve(m.uid, m.def, it.value * this.mods.peoplePerForm * this.mods.cannonQueue, it.golden);
+          this.serve(m.uid, m.def, it.value * this.covers() * this.mods.cannonQueue, it.golden);
         }
       });
       return;
@@ -639,11 +641,16 @@ export class Engine implements Sim {
     const dx = n.tx - n.x, dz = n.tz - n.z, d = Math.sqrt(dx * dx + dz * dz);
     if (d > 0.05) { const k = Math.min(1, (pace * DT) / d); n.x += dx * k; n.z += dz * k; }
   }
+  /** Interns put nothing on a shelf or into a tube that the machine at its end cannot use: one wrong sheet would block the line. */
+  private leadsOn(d: Node, it: Item): boolean {
+    if (d.role !== 'storage' && d.role !== 'tube' && d.role !== 'cannon') return true;
+    return d.wants === it.kind || (d.role === 'storage' && !d.linked);
+  }
   /** Best place for an item: near, not already served by a belt, not already full. Shelves are the last resort. */
   private findSink(it: Item, from: Node | null, x: number, z: number): { node: Node | null; cost: number } {
     let node: Node | null = null, cost = 1e9;
     for (const d of this.lay.stations) {
-      if (d === from || d.x.jam > 0 || (d.role === 'storage' && from?.role === 'storage') || !this.accepts(d, it) || this.room(d) < 1) continue;
+      if (d === from || d.x.jam > 0 || (d.role === 'storage' && from?.role === 'storage') || !this.accepts(d, it) || !this.leadsOn(d, it) || this.room(d) < 1) continue;
       const dx = d.cx - x, dz = d.cz - z;
       const w = Math.sqrt(dx * dx + dz * dz) + (d.fed ? 20 : 0) + (d.role === 'storage' ? 40 : 0) + 3 * (d.m.input.length + d.inc);
       if (w < cost) { cost = w; node = d; }

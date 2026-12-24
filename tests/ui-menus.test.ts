@@ -52,7 +52,7 @@ describe('bottleneck', () => {
     const r = office(even, { flowSupply: 5, flowDemand: 20 });
     expect(r.head.id).toBe('flow'); expect(r.stages[2]!.eff).toBeCloseTo(4); expect(r.stages[3]!.eff).toBeCloseTo(1);
   });
-  test('the pigeon loft needs no footfall', () => { expect(office([['pigeonLoft', 1]], { flowSupply: 0, flowDemand: 9 }).stages[3]!.eff).toBeCloseTo(0.25); });
+  test('the pigeon loft needs no footfall', () => { expect(office([['pigeonLoft', 1]], { flowSupply: 0, flowDemand: 9 }).stages[3]!.eff).toBeCloseTo(1 / MACHINES.pigeonLoft.cycle); });
   test('jams', () => { expect(office([['paperTree', 12], ['printer', 3], ['printer', 7, 'jammed'], ['stampBot', 10], ['counter', 4]]).head).toMatchObject({ id: 'jam', count: 7 }); });
   test('a harmless jam is only noted', () => {
     const r = office([...even, ['paperTree', 1, 'jammed']]); expect(r.head.id).toBe('fine'); expect(r.rest.map((f) => f.id)).toContain('jam');
