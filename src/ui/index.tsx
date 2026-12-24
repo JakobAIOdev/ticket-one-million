@@ -21,12 +21,13 @@ function App() {
   </div>;
 }
 
+const PAUSING: ReadonlySet<ScreenId> = new Set<ScreenId>(['title', 'pause', 'settings', 'coop', 'credits']);
 const typing = (e: KeyboardEvent): boolean => {
   const n = e.target as HTMLElement; return n.tagName === 'TEXTAREA' || (n.tagName === 'INPUT' && (n as HTMLInputElement).type !== 'range');
 };
 const HOTKEYS: Record<string, ScreenId> = { KeyB: 'build', KeyT: 'research', KeyK: 'permits', KeyM: 'coop', KeyP: 'pause' };
 
-export interface UiHandle { update(dt: number): void; dispose(): void; /** For tests and the dev page. */ open(id: ScreenId): void }
+export interface UiHandle { update(dt: number): void; dispose(): void; /** A form that means "not now" is open; alone, the office waits. */ readonly paused: boolean; /** For tests and the dev page. */ open(id: ScreenId): void }
 
 export function mountUi(root: HTMLElement, sim: Sim, host: UiHost, audio: AudioApi): UiHandle {
   registerUiText();
@@ -40,17 +41,19 @@ export function mountUi(root: HTMLElement, sim: Sim, host: UiHost, audio: AudioA
   // Everything is authored in rem on a 1600x900 desk and grows with the window.
   const scale = () => { document.documentElement.style.fontSize = `${16 * Math.min(2.6, Math.max(0.84, Math.min(innerWidth / 1600, innerHeight / 900)))}px`; };
   scale();
+  /** Esc first puts the tool away, then it means pause. */
+  const leave = () => { if (host.player.mode === 'walk') go('pause'); else host.player.cancelMode(); };
   const onKey = (e: KeyboardEvent) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
     const s = screen.value;
-    if (e.code === 'Escape') { e.preventDefault(); if (s === 'none') { if (host.player.mode === 'walk') go('pause'); } else goBack(); return; }
+    if (e.code === 'Escape') { e.preventDefault(); if (s === 'none') leave(); else goBack(); return; }
     if (typing(e) || s === 'title' || s === 'finale' || s === 'credits' || s === 'settings') return;
     if (e.code === 'Tab') { if (s === 'none') { e.preventDefault(); go('journal'); } return; } // inside menus Tab moves the focus
     const to = HOTKEYS[e.code]; if (!to) return;
     e.preventDefault(); if (s === to) goBack(); else go(to);
   };
   // Esc releases the pointer lock before any key event arrives, so losing the lock is what opens the pause form.
-  const onLock = () => { if (!document.pointerLockElement && screen.value === 'none' && host.player.mode === 'walk') go('pause'); };
+  const onLock = () => { if (!document.pointerLockElement && screen.value === 'none') leave(); };
   addEventListener('resize', scale); addEventListener('keydown', onKey); document.addEventListener('pointerlockchange', onLock);
   const offLang = onLang(() => { langRev.value++; });
   const offLoaded = sim.on('loaded', () => { beat.value++; });
@@ -63,6 +66,7 @@ export function mountUi(root: HTMLElement, sim: Sim, host: UiHost, audio: AudioA
       removeEventListener('resize', scale); removeEventListener('keydown', onKey); document.removeEventListener('pointerlockchange', onLock);
       offLang(); offLoaded(); render(null, root); document.documentElement.style.fontSize = '';
     },
+    get paused() { return PAUSING.has(screen.value); },
     open: go,
   };
 }
