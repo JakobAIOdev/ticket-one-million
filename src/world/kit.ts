@@ -170,7 +170,7 @@ export function surface(kind: Surface): THREE.MeshStandardMaterial {
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.90, 0.86, 0.80), smoothstep(0.55, 0.8, streak) * (1.0 - w.y) * 0.8);` : ''} }` : ''}`)
       .replace('#include <emissivemap_fragment>', kind === 'glow' ? 'totalEmissiveRadiance *= vColor.rgb;'
         : kind === 'foliage' ? `#include <emissivemap_fragment>
-        totalEmissiveRadiance += diffuseColor.rgb * vec3(0.95, 0.85, 0.35) * 0.10 * smoothstep(-0.2, 0.9, normalize(vWn).y);` : '#include <emissivemap_fragment>');
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(0.95, 0.88, 0.40) * 0.20 * smoothstep(-0.8, 0.8, normalize(vWn).y);` : '#include <emissivemap_fragment>');
   };
   m.customProgramCacheKey = () => `world-${kind}`;
   surfaces.set(kind, m); return m;

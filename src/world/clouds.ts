@@ -29,7 +29,7 @@ export function createClouds(ctx: RenderCtx): Part {
   });
   const geos: THREE.BufferGeometry[] = [];
   for (let s = 0; s < SHAPES; s++) {
-    const b = new GeoBuilder(), puff = new THREE.IcosahedronGeometry(1, 3), n = 9 + s * 2;
+    const b = new GeoBuilder(), puff = new THREE.IcosahedronGeometry(1, 2), n = 9 + s * 2;
     puff.deleteAttribute('uv');
     for (let i = 0; i < n; i++) {
       const u = (i / (n - 1)) * 2 - 1, big = (1 - Math.abs(u) ** 1.6) * 0.62 + 0.24 + r() * 0.12;

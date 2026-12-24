@@ -24,6 +24,7 @@ const FINAL = `varying vec2 vUv; uniform sampler2D tScene, tBloom, tAO; uniform 
     if (uAO > 0.0) { float ao = texture2D(tAO, vUv).r; c *= mix(vec3(1.0), mix(vec3(0.44, 0.34, 0.30), vec3(1.0), ao), uAO); }
     c += texture2D(tBloom, vUv).rgb * uBloom;
     c = curve(c * uExposure * 0.8);
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.35);                                    // gentle contrast
     float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(vec3(l), c, 1.10);                                                    // a little more colour
     c = mix(c, c * vec3(0.95, 0.985, 1.09) + vec3(0.012, 0.012, 0.028) * 0.3, (1.0 - smoothstep(0.0, 0.42, l)) * 0.75); // cool, lifted shadows
