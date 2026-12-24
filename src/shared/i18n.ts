@@ -21,7 +21,7 @@ export function fmt(n: number): string {
   const units: [number, string][] = de
     ? [[1e12, ' Bio.'], [1e9, ' Mrd.'], [1e6, ' Mio.'], [1e3, ' Tsd.']]
     : [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']];
-  const [d, u] = units.find(([d]) => a >= d)!;
+  const [d, u] = units.find(([d]) => a >= d * 0.99995)!;
   return (n / d).toLocaleString(loc, { maximumFractionDigits: 1 }) + u;
 }
 /** Always all digits, for the big counter. */

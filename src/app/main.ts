@@ -8,6 +8,7 @@ import { createAvatars } from '@/net/avatars';
 import { createPlayer } from '@/player';
 import { createSim } from '@/sim';
 import { mountUi } from '@/ui';
+import { notifySaved } from '@/ui/hud';
 import { configureRenderer, createComposer, createWorld } from '@/world';
 import type { RenderCtx } from '@/shared/render';
 import { SPAWN, type UiHost } from '@/shared/types';
@@ -37,7 +38,7 @@ function start(): void {
   const player = createPlayer(ctx, sim, world, machines, crowd, avatars, audio, canvas);
 
   let wiped = false;
-  const save = (): void => { if (!wiped) writeSave(net.ownSave()); };
+  const save = (): void => { if (!wiped && writeSave(net.ownSave())) notifySaved(); };
   const applySettings = (): void => {
     renderer.setPixelRatio(1); configureRenderer(renderer, settings.quality);
     composer.setQuality(settings.quality); player.setSettings(settings); audio.setSettings(settings); resize();
