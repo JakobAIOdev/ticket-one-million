@@ -11,7 +11,7 @@ const IDS = [
   'sNoInput', 'sBlocked', 'sNoPower', 'sNoPeople', 'sJammed', 'barrier', 'stripes', 'face',
   // particles
   'pPuff', 'pSpark', 'pBit', 'pNote', 'pHeart', 'pCoin', 'pLeaf', 'pStar',
-  'pDrop', 'pRing', 'pFeather', 'smile', 'next', 'closed', 'intern', 'exit',
+  'pDrop', 'pRing', 'pFeather', 'smile', 'next', 'closed', 'intern', 'exit', 'pZ',
 ] as const;
 export type DecalId = (typeof IDS)[number];
 /** uv rect: [u0, v0, u1, v1] */
@@ -67,6 +67,7 @@ const DRAW: Record<DecalId, (g: G) => void> = {
   pLeaf: (g) => leaf(g, '#fff'), pStar: (g) => star(g, '#fff'),
   pDrop: (g) => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(50, 8); g.quadraticCurveTo(86, 56, 50, 92); g.quadraticCurveTo(14, 56, 50, 8); g.fill(); },
   pRing: (g) => { g.strokeStyle = '#fff'; g.lineWidth = 9; circle(g, 50, 50, 40); g.stroke(); },
+  pZ: (g) => text(g, 'Z', 92, '#fff'),
   pFeather: (g) => { g.fillStyle = '#fff'; g.beginPath(); g.ellipse(50, 50, 14, 42, 0.5, 0, 7); g.fill(); },
 };
 function radial(g: G, stops: readonly (readonly [number, number])[]): void { const r = g.createRadialGradient(50, 50, 1, 50, 50, 48); for (const [o, a] of stops) r.addColorStop(o, `rgba(255,255,255,${a})`); g.fillStyle = r; g.fillRect(0, 0, 100, 100); }

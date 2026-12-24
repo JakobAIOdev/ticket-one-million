@@ -21,7 +21,7 @@ const SPECS: Record<ParticleKind, Spec> = {
   drop: S('pDrop', { life: 0.7, size: 0.09, drag: 0.4, spread: 0.7, up: 1.5, grav: -8, spin: 0, colors: [PAL.water, 0xbfe4e0] }),
   ring: S('pRing', { life: 0.55, size: 0.5, grow: 4, drag: 1, spread: 0, up: 0, spin: 0, add: 0.6, colors: [0xffe08a], alpha: 0.9 }),
   feather: S('pFeather', { life: 2.4, size: 0.18, drag: 2, spread: 1, up: 1, grav: -1.2, spin: 2, colors: [0xffffff, 0xb9bcc6], flutter: 1 }),
-  zzz: S('pPuff', { life: 1.8, size: 0.09, grow: 0.8, drag: 0.6, spread: 0.1, up: 0.5, colors: [0xffffff], alpha: 0.7, flutter: 0.7 }),
+  zzz: S('pZ', { life: 2.2, size: 0.12, grow: 0.9, drag: 0.6, spread: 0.08, up: 0.45, spin: 0.25, colors: [PAL.officeBlue, PAL.officeBlueDark], alpha: 0.9, flutter: 0.7 }),
 };
 const N = 3072;
 export class Particles {
