@@ -46,8 +46,9 @@ function draw(g: CanvasRenderingContext2D): void {
   fill(R.lift, CREAM); g.strokeStyle = INK; g.lineWidth = 6; g.strokeRect(1068, 12, 264, 264); t('sign.office.lift').split('|').forEach((s, i) => text(s, R.lift, i ? 44 : 80, i ? INK : hex(PAL.stampRed), 0, [-66, 18, 74][i]));
   fill(R.counter, DARK); text(t('sign.office.counter1'), R.counter, 104, hex(PAL.gold), 10);
   fill(R.motto, hex(0xead9b6)); text(t('sign.office.motto'), R.motto, 122, DARK, 34);
-  fill(R.ahead, DARK); text(t('sign.office.ahead'), R.ahead, 122, CREAM, 26);
-  fill(R.thanks, DARK); text(t('sign.office.thanks'), R.thanks, 66, GOLD, 8);
+  for (const r of [R.ahead, R.thanks]) fill([r[0] - 6, r[1] - 6, r[2] + 6, r[3] + 12], BLUE);
+  text(t('sign.office.ahead'), R.ahead, 122, CREAM, 26);
+  text(t('sign.office.thanks'), R.thanks, 66, GOLD, 8);
   for (let i = 0; i < 8; i++) { const r = fileRect(i); fill(r, CREAM); g.strokeStyle = INK; g.lineWidth = 5; g.strokeRect(r[0] + 8, r[1] + 8, r[2] - 16, r[3] - 16); text(t(`sign.office.file${i}`), r, 78, INK); }
 }
 

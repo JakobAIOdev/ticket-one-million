@@ -24,18 +24,18 @@ export function buildFacade(L: Layers): Spots {
   const r = rng(4711), big = (y: number) => L.big(y);
 
   // ----- wall, cornice, parapet and floor in one sweep
-  const top = T_END + TAU * 0.985;
+  const top = T_END + 5.75; // from here on the drum of the crown is the wall
   sweep(big, OPENING, top, 2.6, (t) => {
-    const yb = t < TAU ? 0 : yAt(t - TAU), yt = yAt(t), h = yt - yb, k = Math.min(1, h / 9), R = rAt(t) + HALF, s = Math.round(t / TAU), w = WALL[s]!, foot = t < TAU ? footDepth(t) : 1.5;
+    const yb = t < TAU ? 0 : yAt(t - TAU), yt = yAt(t), h = yt - yb, k = Math.min(1, h / 9), R = rAt(t) + HALF, s = Math.round(t / TAU), w = WALL[s]!, foot = t < TAU ? footDepth(t) : 1.5 * (1 - S(t, T_END + 4.6, top)), inner = R - 5.5 - 0.9 * S(t, T_END - 3, T_END - 1) * (1 - S(t, T_END, T_END + 0.1));
     const pl = Math.min(1.2, h * 0.3), cor = Math.min(2.7, h * 0.3), low = mix(w, C.dark, 0.6), a = mix(w, C.dark, 0.18), band = BAND[s]!, pk = S(t, OPENING, OPENING + 0.1), ph = 0.25 + 0.5 * pk;
     const wallLow = yb + pl + 0.2 * k, wallTop = yt - cor;
     return [
       [R + foot, yb, C.dark], [R + foot, yb + pl, C.wallLo], [R + foot - 0.25 * k, wallLow, C.wallHi], [R, wallLow, low],
       [R, wallLow + (wallTop - wallLow) * 0.33, w], [R, wallLow + (wallTop - wallLow) * 0.72, a], [R, wallTop, low],
       [R + 1.05 * k, wallTop + 0.7 * k, mix(C.wallLo, C.dark, 0.4)], [R + 1.05 * k, yt - cor * 0.42, C.wall], [R + 0.8 * k + 0.02, yt - cor * 0.42 + 0.02, C.wallHi],
-      [R + 0.8 * k + 0.02, yt - 0.35 * k, band], [R + 0.95 * k + 0.05, yt - 0.33 * k, band],
+      [R + 0.8 * k + 0.02, yt - 0.35 * k, band], [R + 0.95 * k + 0.05, yt - 0.33 * k, band], [R + 0.95 * k + 0.05, yt - 0.33 * k, C.wall], // same spot twice: a hard colour edge
       [R + 0.95 * k + 0.05, yt + ph - 0.1, C.wallHi], [R + 0.82 * k + 0.08, yt + ph, C.wallHi], [R + 0.16, yt + ph, C.wallHi], [R + 0.03, yt + ph - 0.12, C.wallHi], [R + 0.03, yt, C.wallLo],
-      [R - 0.5, yt, mix(C.sage, C.wallLo, 0.35)], [R - 0.52, yt, C.floor], [R - 2.5, yt, C.floor], [R - 4.1, yt, C.floorLo], [R - 5.5, yt, mix(C.floorLo, C.dark, 0.6)],
+      [R - 0.5, yt, mix(C.sage, C.wallLo, 0.35)], [R - 0.52, yt, C.floor], [R - 2.5, yt, C.floor], [R - 4.1, yt, C.floorLo], [inner, yt, mix(C.floorLo, C.dark, 0.6)],
     ];
   }, 24);
   // brass handrail on the parapet, broken by posts

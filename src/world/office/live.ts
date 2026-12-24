@@ -84,9 +84,10 @@ export function createLive(spots: Spots, tubes: THREE.CatmullRomCurve3[], halo: 
   const movers = spots.drawers.flatMap((d, i) => (d.moves ? [{ i, x: d.m.elements[12]!, z: d.m.elements[14]!, dx: d.m.elements[8]!, dz: d.m.elements[10]! }] : []));
 
   // plants
+  const round = (g: THREE.BufferGeometry) => { g.setAttribute('normal', g.getAttribute('position').clone()); return g; }; // smooth shading for coarse blobs
   const P = new GeoBuilder(), pr = rng(5);
   P.cyl(0.42, 0.3, 0.5, C.terra, 0, 0.1, 0, 8);
-  for (const [x, y, z, s, c] of [[0, 0.75, 0, 0.55, PAL.leafDark], [0.38, 0.6, 0.15, 0.38, PAL.leaf], [-0.34, 0.65, -0.1, 0.42, PAL.sage], [0.05, 1.15, 0.05, 0.36, PAL.leaf]] as const) P.add(new THREE.IcosahedronGeometry(s, s > 0.5 ? 1 : 0), (p) => tint(c, -0.25 + 0.3 * Math.min(1, p.y) + pr() * 0.05), xf(x, y, z));
+  for (const [x, y, z, s, c] of [[0, 0.75, 0, 0.55, PAL.leafDark], [0.38, 0.6, 0.15, 0.38, PAL.leaf], [-0.34, 0.65, -0.1, 0.42, PAL.sage], [0.05, 1.15, 0.05, 0.36, PAL.leaf]] as const) P.add(round(new THREE.IcosahedronGeometry(s, s > 0.5 ? 1 : 0)), (p) => tint(c, -0.25 + 0.3 * Math.min(1, p.y) + pr() * 0.05), xf(x, y, z));
   inst(P.build(), surface('foliage'), spots.plants.map((p) => p.m)).receiveShadow = true;
 
   // capsules shooting through the tubes (sampled once, so no curve maths per frame)

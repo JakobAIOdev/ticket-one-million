@@ -14,7 +14,7 @@ export function createDigits(w: number, h: number): { mesh: THREE.Mesh; show(n: 
     for (const [i, s] of [[COMMA, ','], [DOT, '.']] as const) { g.save(); g.translate(cw * (i + 0.5), 213); g.scale(1.5, 1); g.fillText(s, 0, 0); g.restore(); }
   }, { srgb: false });
   const cur = new Float32Array(CELLS).fill(BLANK), next = new Float32Array(CELLS).fill(BLANK), flip = new Float32Array(CELLS).fill(1), target = new Float32Array(CELLS).fill(BLANK);
-  const m = new THREE.MeshStandardMaterial({ roughness: 0.6 });
+  const m = new THREE.MeshStandardMaterial({ roughness: 0.6, fog: false }) /* no haze: the number stays readable from the plaza */;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uGlyph: { value: tex }, uCur: { value: cur }, uNext: { value: next }, uFlip: { value: flip } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vB;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvB = uv;');
@@ -34,7 +34,7 @@ export function createDigits(w: number, h: number): { mesh: THREE.Mesh; show(n: 
         float ex = min(p.x, 1.0 - p.x) * w, ey = min(p.y, 1.0 - p.y);
         float gap = smoothstep(0.0, pw.x, ex - 0.035) * smoothstep(0.0, pw.y, ey - 0.02);
         float mid = 1.0 - (1.0 - smoothstep(0.006, 0.006 + pw.y, abs(p.y - 0.5))) * 0.8 * min(1.0, 0.012 / pw.y);
-        vec3 flap = vec3(0.020, 0.034, 0.062) * (0.85 + 0.5 * p.y) * shade;
+        vec3 flap = vec3(0.058, 0.074, 0.115) * (0.85 + 0.5 * p.y) * shade;
         gInk *= gap * mid * shade; diffuseColor.rgb = mix(mix(vec3(0.30, 0.19, 0.05), flap, gap) * mid, vec3(0.98, 0.93, 0.78), gInk); }`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1.0, 0.86, 0.55) * gInk * 0.75;');
   };

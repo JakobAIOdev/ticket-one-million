@@ -31,17 +31,17 @@ export function buildGate(L: Layers, signs: Signs): void {
   signs.disc(xf(0, 15.4, GATE.z + 1.68, 0, 0, 0, 4.3, 4.3, 1), R.crest); signs.add(xf(0, 11.15, GATE.z + 1.67, 0, 0, 0, 24, 1.72, 1), R.motto);
   for (const x of [-11.6, 11.6]) { G.cyl(0.5, 0.9, 1.1, C.terra, x, 13.9, GATE.z, 10); L.detail.add(new THREE.IcosahedronGeometry(1.25, 1), C.sageLo, xf(x, 15.3, GATE.z)); L.detail.add(new THREE.IcosahedronGeometry(0.8, 1), C.sage, xf(x, 16.6, GATE.z)); }
   // the front door nobody uses
-  const f = frameAt(TAU), y = 0.02;
+  const f = frameAt(TAU), y = 1.38; // the sill is as high as the plinth; nobody has complained, nobody has got in
   G.add(archFrame(8, 11, 1.4, 1.5, 14), wallShade(C.wallHi, 0, 40), f.put(0, y, 0)); G.add(archFrame(6.6, 10, 0.75, 1.0, 14), C.terra, f.put(0, y, 0)); L.detail.add(archFill(6.7, 10.05, 0.3, 14), C.blue, f.put(0, y, 0));
-  for (const x of [-1.62, 1.62]) { for (const [h, py] of [[2.4, 0.7], [2.6, 3.6]] as const) L.detail.add(slab(2.4, h, 0.18), C.blueHi, f.put(x, py, 0.3)); L.metal.add(new THREE.TorusGeometry(0.34, 0.07, 6, 12), C.brassHi, f.put(x * 0.36, 3.3, 0.62)); }
-  L.detail.add(slab(0.18, 6.6, 0.25), C.blueDark, f.put(0, 0, 0.3)); L.detail.add(slab(6.6, 0.45, 0.4), C.brass, f.put(0, 6.5, 0.3)); L.glow.add(archFill(5.8, 2.75, 0.4, 12), mix(C.warm, C.deep, 0.35), f.put(0, 7.05, 0));
-  for (let i = -2; i <= 2; i++) L.detail.add(slab(0.16, 2.9 - Math.abs(i) * 0.4, 0.2), C.blueDark, f.put(i * 1.05, 6.95, 0.35));
-  signs.add(f.put(0, 4.4, 0.75, 0, 0, 0.06, 2.1, 2.1, 1), R.lift);
+  for (const x of [-1.62, 1.62]) { for (const [h, py] of [[2.3, 1.9], [2.4, 4.6]] as const) L.detail.add(slab(2.4, h, 0.18), C.blueHi, f.put(x, py, 0.3)); L.metal.add(new THREE.TorusGeometry(0.34, 0.07, 6, 12), C.brassHi, f.put(x * 0.36, 4.35, 0.62)); }
+  L.detail.add(slab(0.18, 6, 0.25), C.blueDark, f.put(0, y, 0.3)); L.detail.add(slab(6.6, 0.45, 0.4), C.brass, f.put(0, 7.4, 0.3)); L.glow.add(archFill(5.8, 2.75, 0.4, 12), mix(C.warm, C.deep, 0.35), f.put(0, 8.0, 0));
+  for (let i = -2; i <= 2; i++) L.detail.add(slab(0.16, 2.9 - Math.abs(i) * 0.4, 0.2), C.blueDark, f.put(i * 1.05, 7.85, 0.35));
+  signs.add(f.put(0, 5.4, 0.75, 0, 0, 0.06, 2.1, 2.1, 1), R.lift);
 }
 
 export function buildBoard(L: Layers, signs: Signs): THREE.Matrix4 {
   const { w, h } = BOARD, G = L.low, base = xf(0, BOARD.y, BOARD.z, 0, BOARD.tilt), at = (x: number, y: number, z: number, rx = 0) => base.clone().multiply(xf(x, y, z, 0, rx));
-  G.add(new THREE.BoxGeometry(w, h, 1.4), C.blueDark, at(0, 0, 0)); G.add(slab(w, h, 0.35, 0.3), C.blue, at(0, -h / 2, 0.7));
+  G.add(new THREE.BoxGeometry(w, h, 1.4), C.blueDark, at(0, 0, 0)); L.detail.add(slab(w, h, 0.35, 0.3), C.blue, at(0, -h / 2, 0.7));
   for (const s of [-1, 1]) {
     G.add(slab(1.5, h + 1.6, 2.4, 0.25), C.wallHi, at(s * (w / 2 + 0.55), -h / 2 - 0.8, -1.1)); G.add(slab(2, 0.6, 2.9, 0.2), C.terra, at(s * (w / 2 + 0.55), h / 2 + 0.8, -1.25)); L.metal.add(new THREE.SphereGeometry(0.75, 12, 8), C.brassHi, at(s * (w / 2 + 0.55), h / 2 + 2, 0.1));
     G.add(new THREE.BoxGeometry(1.3, 1.3, 4.6), C.wall, at(s * 13.5, h / 2 - 2.5, -2.6)); G.add(new THREE.BoxGeometry(1.3, 1.3, 4.6), C.wall, at(s * 13.5, -h / 2 + 1.5, -2.6));
@@ -62,13 +62,13 @@ export function buildCrown(L: Layers, signs: Signs, spots: Spots): void {
   // front wall with the arched opening
   const aw = 5.8, ah = 8.6, A = archLine(aw, ah, 12), f: number[][][] = [[[aw / 2, 0, 0], [half, 0, 0], [half, 12, 0], [aw / 2, 12, 0]], [[-half, 0, 0], [-aw / 2, 0, 0], [-aw / 2, 12, 0], [-half, 12, 0]]];
   for (let i = 1; i + 2 < A.length; i++) f.push([[A[i]![0], A[i]![1], 0], [A[i]![0], 12, 0], [A[i + 1]![0], 12, 0], [A[i + 1]![0], A[i + 1]![1], 0]]);
-  G.add(polys(f), sh, xf(0, Y, fz)); G.add(archFrame(aw, ah, 0.7, 0.75, 14), C.terra, xf(0, Y, fz - 0.15)); G.add(archFrame(aw - 0.02, ah - 0.02, 0.3, 0.95, 14), C.brass, xf(0, Y, fz - 0.15));
+  G.add(polys(f), sh, xf(0, Y, fz)); G.add(archFrame(aw, ah, 0.7, 0.75, 14), C.terra, xf(0, Y, fz - 0.15)); L.detail.add(archFrame(aw - 0.02, ah - 0.02, 0.3, 0.95, 14), C.brass, xf(0, Y, fz - 0.15));
   // the room: warm, small, tidy
   const warmLo = mix(C.wood, C.warm, 0.35), warm = mix(C.warm, C.paper, 0.2).multiplyScalar(0.55);
-  L.glow.add(polys([[[-4, 0, -5.4], [4, 0, -5.4], [4, 9, -5.4], [-4, 9, -5.4]]]), (p) => mix(warm, C.warm, 0).multiplyScalar(0.4 + 1.5 * THREE.MathUtils.smoothstep(p.y, Y, Y + 8)), xf(0, Y, fz));
-  L.detail.add(polys([[[-3.4, 0, -5.4], [-3.4, 0, 0], [-3.4, 9, 0], [-3.4, 9, -5.4]].reverse(), [[3.4, 0, 0], [3.4, 0, -5.4], [3.4, 9, -5.4], [3.4, 9, 0]].reverse(), [[-4, 0, 0], [4, 0, 0], [4, 0, -5.4], [-4, 0, -5.4]]]), warmLo, xf(0, Y + 0.02, fz));
+  L.glow.add(polys([0, 3, 6].map((y) => [[-4, y, -5.4], [4, y, -5.4], [4, y + 3, -5.4], [-4, y + 3, -5.4]])), (p) => mix(warm, C.warm, 0).multiplyScalar(0.3 + 1.2 * THREE.MathUtils.smoothstep(p.y, Y + 3, Y + 9)), xf(0, Y, fz));
+  L.detail.add(polys([[[-3.4, 0, -5.4], [-3.4, 0, 0], [-3.4, 9, 0], [-3.4, 9, -5.4]].reverse(), [[3.4, 0, 0], [3.4, 0, -5.4], [3.4, 9, -5.4], [3.4, 9, 0]].reverse(), [[-2.9, 0, 0.5], [2.9, 0, 0.5], [4, 0, -5.4], [-4, 0, -5.4]]]), warmLo, xf(0, Y + 0.02, fz));
   for (let y = 0; y < 4; y++) { L.detail.box(5.6, 0.14, 0.7, C.wood, 0, Y + 2.2 + y * 1.35, fz - 5); const r = rng(9 + y); for (let i = 0; i < 9; i++) { const h = 0.5 + r() * 0.5; L.detail.box(0.42, h, 0.5, [C.terra, C.paper, C.sage, C.blue, C.brass][Math.floor(r() * 5)]!, -2.4 + i * 0.6, Y + 2.27 + y * 1.35 + h / 2, fz - 5, 0, 0.04); } }
-  L.top.box(5.7, 1.0, 0.9, C.wood, 0, Y + 0.5, fz - 0.3, 0, 0.08); L.top.box(5.9, 0.14, 1.15, C.paper, 0, Y + 1.05, fz - 0.28, 0, 0.05); L.detail.box(5, 0.6, 0.1, C.terra, 0, Y + 0.5, fz + 0.17, 0, 0.03);
+  L.detail.box(5.7, 1.0, 0.9, C.wood, 0, Y + 0.5, fz - 0.3, 0, 0.08); L.detail.box(5.9, 0.14, 1.15, C.paper, 0, Y + 1.05, fz - 0.28, 0, 0.05); L.detail.box(5, 0.6, 0.1, C.terra, 0, Y + 0.5, fz + 0.17, 0, 0.03);
   for (const x of [-2.75, -1.45, 1.45, 2.75]) L.metal.add(cylAt(0.06, 0.06, 2.6, 6), C.brassHi, xf(x, Y + 2.4, fz - 0.4)); L.metal.box(5.7, 0.16, 0.16, C.brassHi, 0, Y + 3.7, fz - 0.4, 0, 0.03);
   signs.add(xf(0, Y + 4.25, fz - 0.3, 0, 0, 0, 4.9, 0.9, 1), R.counter); L.glow.add(new THREE.SphereGeometry(0.42, 12, 8), C.warm, xf(-1.9, Y + 6, fz - 1.5)); L.glow.add(new THREE.SphereGeometry(0.42, 12, 8), C.warm, xf(1.9, Y + 6, fz - 1.5));
   // ribs, cornice
@@ -84,7 +84,7 @@ export function buildCrown(L: Layers, signs: Signs, spots: Spots): void {
   L.metal.add(new THREE.SphereGeometry(1, 12, 10), C.brassHi, xf(cx, Y + 30, cz)); L.metal.add(cylAt(0.12, 0.16, 8, 6), C.brass, xf(cx, Y + 34, cz)); spots.flags.push(xf(cx, Y + 36, cz, 0, 0, 0, 6.4, 3.6, 1));
   // the "1"
   const d = xf(0, Y + 21, cz + 11.2, 0, 0.3), at = (x: number, y: number, z: number, rz = 0) => d.clone().multiply(xf(x, y, z, 0, 0, rz)), RR = 7.4;
-  G.add(new THREE.CylinderGeometry(RR, RR, 0.9, 40), C.blueDark, d.clone().multiply(xf(0, 0, 0, 0, Math.PI / 2))); L.metal.add(new THREE.TorusGeometry(RR, 0.42, 10, 44), C.brassHi, at(0, 0, 0.3)); L.glow.add(new THREE.TorusGeometry(RR - 0.95, 0.13, 6, 40), C.warm, at(0, 0, 0.5));
+  L.detail.add(new THREE.CylinderGeometry(RR, RR, 0.9, 40), C.blueDark, d.clone().multiply(xf(0, 0, 0, 0, Math.PI / 2))); L.metal.add(new THREE.TorusGeometry(RR, 0.42, 10, 44), C.brassHi, at(0, 0, 0.3)); L.glow.add(new THREE.TorusGeometry(RR - 0.95, 0.13, 6, 40), C.warm, at(0, 0, 0.5));
   const one = new THREE.Color(1, 0.66, 0.22).multiplyScalar(1.25);
   L.glow.add(new THREE.BoxGeometry(2.3, 8.4, 0.6), one, at(0.3, 0.1, 0.7)); L.glow.add(new THREE.BoxGeometry(5.6, 1.5, 0.6), one, at(0.3, -3.75, 0.7)); L.glow.add(new THREE.BoxGeometry(3.3, 1.75, 0.58), one, at(-1.4, 3.0, 0.7, 0.72));
   for (const s of [-1, 1]) G.add(new THREE.BoxGeometry(0.7, 0.7, 5.4), C.wall, xf(s * 4, Y + 16.6, cz + 6.9));
