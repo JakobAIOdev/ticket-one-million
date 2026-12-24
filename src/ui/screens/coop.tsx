@@ -17,7 +17,8 @@ export const coopTab = signal<Tab>('host');
 const store = () => localStorage;
 /** Played from a website: its relay is always running, and visitors have no game folder. */
 const hosted = () => location.protocol === 'https:';
-const standardUrl = () => defaultUrl(location.protocol === 'https:' ? location.host : location.hostname, location.protocol === 'https:');
+/** VITE_RELAY_URL: for builds on a site without its own relay, such as itch.io. */
+const standardUrl = () => (import.meta.env.VITE_RELAY_URL as string | undefined) || defaultUrl(location.protocol === 'https:' ? location.host : location.hostname, location.protocol === 'https:');
 /** Room code as typed, kept for this tab so that neither "try again" nor a reload loses it. */
 const ROOM_KEY = 'ticket.room';
 const roomInput = signal((() => { try { return validRoom(sessionStorage.getItem(ROOM_KEY)) ?? ''; } catch { return ''; } })());
