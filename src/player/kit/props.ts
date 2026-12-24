@@ -40,10 +40,11 @@ function build(id: PropId): THREE.BufferGeometry {
     parts.push(paint(lathe([[0, -0.05], [0.013, -0.05], [0.017, -0.02], [0.021, 0.035], [0.037, 0.05], [0.038, 0.092], [0, 0.094]], 0.009, 26), PAL.gold));
     parts.push(paint(lathe([[0.03, 0.062], [0.0398, 0.063], [0.0398, 0.075], [0.03, 0.076]], 0.003, 26), PAL.officeBlueDark));
     for (const x of [-0.016, 0.016]) parts.push(paint(new THREE.CapsuleGeometry(0.0062, 0.035, 5, 12).translate(x, 0.112, 0), PAL.metal));
-    const c = new THREE.CatmullRomCurve3([[0, -0.045, 0], [0, -0.08, 0.005], [0.01, -0.125, 0.04], [0.0, -0.13, 0.1], [-0.01, -0.17, 0.16], [0, -0.26, 0.2]].map((p) => new THREE.Vector3(p[0], p[1], p[2])));
+    const c = new THREE.CatmullRomCurve3([[0, -0.045, 0], [0, -0.08, 0.005], [0.01, -0.12, -0.012], [0.02, -0.16, -0.045], [0.0, -0.19, -0.1], [0.02, -0.26, -0.2]].map((p) => new THREE.Vector3(p[0], p[1], p[2])));
     parts.push(paint(new THREE.TubeGeometry(c, 36, 0.0085, 10), PAL.rubber));
   }
-  // +Y becomes the thumb side (-X) of a right fist.
+  // A plug points where the fingers point; for everything else +Y becomes the thumb side (-X) of a right fist.
+  if (id === 'plug') return merge(parts).rotateX(-Math.PI / 2).translate(0, -0.004, -0.03);
   return merge(parts).rotateZ(Math.PI / 2);
 }
 

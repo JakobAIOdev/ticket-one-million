@@ -66,11 +66,11 @@ export function createViewModel(opts: { skin?: number; cuff?: number } = {}): Vi
       else if (i.mode === 'link') prop = 'plug';
       rig.prop = prop; rig.leftBusy = carrying;
       rig.motion = calm ? 0.5 : 1; rig.squash = !calm;
-      const busy = prop !== null;
-      if (carrying) { rig.rest(L, 0.125 * 1, -0.305, -0.53, 0.35, -0.15, -2.15); rig.poseL = 'open'; }
+      const busy = prop !== null, acting = rig.action !== null;
+      if (carrying) { rig.rest(L, 0.125, -0.305, -0.53, 0.35, -0.15, -2.15); rig.poseL = 'open'; }
       else { rig.rest(L, 0.255 * wide, -0.25, -0.5, 0.3, 0.22, -0.3); rig.poseL = 'relaxed'; }
       if (stamping) {
-        rig.rest(R, 0.15, -0.135, -0.52, 0.12, 0.1, -1.42);
+        rig.rest(R, 0.17, -0.135, -0.5, 0.2, 0.72, -1.4);
         if (i.ring) {
           // Tremble grows with the ring; the hand creeps up to full height just before it closes.
           const t = clamp(i.ring.t, 0, 1), amp = calm ? 0 : 0.0012 + 0.0045 * t * t;
@@ -83,10 +83,11 @@ export function createViewModel(opts: { skin?: number; cuff?: number } = {}): Vi
         rig.rest(R, (0.21 + 0.035 * e) * wide, -0.17 + 0.07 * e, -0.46 + 0.1 * e, 0.45 + 0.75 * e, 0.12, -1.15);
         const amp = calm ? 0 : 0.0035 * t * t * t;
         rig.extra[R] = Math.sin(time * 66) * amp; rig.extra[R + 1] = Math.sin(time * 53) * amp;
-      } else if (busy) rig.rest(R, 0.225 * wide, i.mode === 'link' ? -0.17 : -0.215, -0.5, i.mode === 'link' ? -0.95 : 0.25, 0.2, -1.38);
-      else if (carrying) rig.rest(R, 0.125, -0.305, -0.53, 0.35, -0.15, -2.15);
-      else rig.rest(R, 0.255 * wide, -0.25, -0.5, 0.3, 0.22, -0.3);
-      rig.poseR = busy ? 'grip' : carrying ? 'open' : 'relaxed';
+      } else if (i.mode === 'link') rig.rest(R, 0.22 * wide, -0.19, -0.48, 0.24, 0.45, -0.3);
+      else if (busy) rig.rest(R, 0.23 * wide, -0.21, -0.49, 0.25, 0.42, -1.38);
+      else if (carrying && !acting) rig.rest(R, 0.125, -0.305, -0.53, 0.35, -0.15, -2.15);
+      else rig.rest(R, (carrying ? 0.215 : 0.255) * wide, -0.25, -0.5, 0.3, 0.22, -0.3);
+      rig.poseR = busy ? 'grip' : carrying && !acting ? 'open' : 'relaxed';
 
       // ---- body motion
       if (!stamping && !aiming) { rig.extra[R] = 0; rig.extra[R + 1] = 0; }
@@ -119,8 +120,6 @@ export function createViewModel(opts: { skin?: number; cuff?: number } = {}): Vi
       stack.update(dt, calm ? 0 : ax, calm ? 0 : az);
 
       rig.update(dt);
-      if (!stamping && !aiming) return;
-      rig.extra[R + 1] = 0;
     },
     muzzle(out) {
       const c = camera(), k = kx();

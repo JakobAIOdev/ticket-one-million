@@ -55,8 +55,8 @@ function buildBase(side: 'left' | 'right'): Base {
   // Shirt cuff and sleeve, lathed around the wrist axis (+Z).
   const toZ = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.rotateX(Math.PI / 2);
   const shirt = toZ(lathe([[0.024, 0.052], [0.0375, 0.052], [0.0395, 0.075], [0.02, 0.078]], 0.005, 28));
-  const sleeve = toZ(lathe([[0.02, 0.062], [0.046, 0.0625], [0.049, 0.078], [0.0465, 0.13], [0.03, 0.142], [0, 0.144]], 0.012, 28));
-  const button = ellipsoid(0.0075, 0.004, 0.0075, 0.0, 0.0495, 0.083, 12);
+  const sleeve = toZ(lathe([[0.02, 0.062], [0.0435, 0.0625], [0.0455, 0.076], [0.042, 0.112], [0.026, 0.125], [0, 0.127]], 0.012, 28));
+  const button = ellipsoid(0.0075, 0.004, 0.0075, 0.0, 0.046, 0.082, 12);
   const parts = [skin, paint(shirt, 0xffffff), paint(sleeve, 0xffffff), paint(button, 0xffffff)];
   const counts = parts.map((p) => p.getAttribute('position').count);
   const g = merge(parts);
