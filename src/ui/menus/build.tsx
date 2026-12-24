@@ -1,3 +1,4 @@
+import { COUNTER_COVER } from '@/content/machines';
 import { memo } from 'preact/compat';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fmt, t } from '@/shared/i18n';
@@ -179,6 +180,7 @@ function Details({ d, owned }: { d: MachineDef; owned: number }) {
     <dl>
       {(d.consumes || d.produces) && row(d.produces ? 'makes' : 'takes', <><ItemGlyph kind={(d.produces ?? d.consumes)!} />{t(`ui.item.${(d.produces ?? d.consumes)!}`)}</>)}
       {d.cycle > 0 && (d.consumes || d.produces) && row('speed', t('ui.menu.build.speedV', { n: num(1 / d.cycle) }))}
+      {COUNTER_COVER[d.id] !== undefined && row('cover', t('ui.menu.build.coverV', { n: num(COUNTER_COVER[d.id]!) }))}
       {d.power !== 0 && row('power', t(`ui.menu.build.${d.power > 0 ? 'powerMake' : 'powerUse'}`, { n: Math.abs(d.power) }), d.power > 0 ? 'up' : '')}
       {d.flow !== 0 && row('flow', t('ui.menu.build.flowV', { n: signed(d.flow) }), 'up')}
       {d.mood !== 0 && row('mood', signed(d.mood), d.mood > 0 ? 'up' : 'down')}

@@ -11,7 +11,7 @@ export const en: Dict = {
     emptyCat: 'Nothing here yet', emptyCatText: 'This divider is ahead of its time. The first card arrives in chapter {n}.',
     noHit: 'No card for "{q}"', noHitText: 'We looked behind the cabinet as well. Try what it does, for example "stamp" or "power".',
     teaser: 'Contents still under review.', missing: '{n} short', wait: 'About {t} at the current income', affordable: 'Paid from the office cash box',
-    speed: 'Speed', speedV: '{n} per second', takes: 'Takes', makes: 'Makes', power: 'Power', powerUse: 'uses {n}', powerMake: 'supplies {n}', flow: 'Flow', flowV: '{n} people per second', mood: 'Mood',
+    speed: 'Speed', speedV: '{n} per second', cover: 'People served', coverV: '\u00d7{n} per form', takes: 'Takes', makes: 'Makes', power: 'Power', powerUse: 'uses {n}', powerMake: 'supplies {n}', flow: 'Flow', flowV: '{n} people per second', mood: 'Mood',
     holds: 'Holds', holdsV: '{n} pieces', room: 'Room', roomV: '{w} x {h} cells', use: 'In use', powerWarn: 'Your power will not cover this: {have} supplied, {need} needed.',
     in: 'In', out: 'Out', people: 'People', keys: 'Move', keysBuild: 'Build', keysPick: 'First nine', keysSearch: 'Search', place: 'Build',
   }),

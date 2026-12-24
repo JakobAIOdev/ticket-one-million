@@ -61,7 +61,7 @@ export function Gauges() {
     return {
       power: r.powerSupply > 0 || r.powerDemand > 0, ps: fmt(r.powerSupply), pd: fmt(r.powerDemand), pv: load(r.powerSupply, r.powerDemand), pb: r.powerSupply < r.powerDemand,
       mood: staff, m: Math.round(g.mood),
-      flow: g.chapter >= 2, fs: rate(r.flowSupply), fd: rate(r.flowDemand), fv: load(r.flowSupply, r.flowDemand), fb: r.flowSupply < r.flowDemand,
+      flow: g.chapter >= 2 && g.remaining > 0, fs: rate(r.flowSupply), fd: rate(r.flowDemand), fv: load(r.flowSupply, r.flowDemand), fb: r.flowSupply < r.flowDemand,
     };
   });
   if (!s.power && !s.mood && !s.flow) return null;
