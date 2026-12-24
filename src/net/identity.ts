@@ -1,8 +1,9 @@
 /**
- * Player identity. Each browser keeps one random secret; the public id is a hash of it. Whoever wants to be
- * "p-abcd2345" has to show the matching secret, so a host can check a claim without storing anything, also
- * weeks later in a loaded save. The secret goes only to the host (never to other guests); a dishonest host
- * could therefore reuse it, which is acceptable for a game without accounts.
+ * Player identity. Each browser keeps one random secret that never leaves it. What it shows to a host is a key
+ * derived from the secret and the room code, and the public id is a hash of that key. Whoever wants to be
+ * "p-abcd2345" has to show the matching key, so the host can check a claim without storing anything, and the same
+ * browser gets the same seat back after a reload. The key goes only to the host, never to other guests, and it is
+ * worthless outside this one room: a dishonest host can neither reuse it nor recognise the player in another room.
  */
 import type { PlayerId } from '../shared/types';
 import { isHex } from './protocol';
@@ -25,6 +26,13 @@ export function loadKey(storage: StorageLike | null): string {
   const key = randomHex(16);
   try { storage?.setItem(STORAGE_KEY, key); } catch { /* blocked */ }
   return key;
+}
+
+/** The only thing a host ever sees of the secret. */
+export function roomKey(secret: string, room: string): string {
+  let s = '';
+  for (const b of sha256(`ticket-room:${room}:${secret}`).subarray(0, 16)) s += b.toString(16).padStart(2, '0');
+  return s;
 }
 
 const ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';

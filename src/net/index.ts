@@ -16,8 +16,9 @@
  * If the host disappears, status becomes 'offline' with error 'hostLeft', world stays 'guest' and the game simply
  * goes on locally until leave(), adoptWorld() or another host()/join(). A failed join changes nothing.
  *
- * PLAYERS. A host keeps the player it already is (normally LOCAL_PLAYER). Guests get the id of their browser, and
- * further tabs of the same browser "<id>-2" and so on. sim.me therefore changes when a session starts or ends.
+ * PLAYERS. A host keeps the player it already is (normally LOCAL_PLAYER). Guests get an id that belongs to their
+ * browser and the room, further tabs of the same browser "<id>-2" and so on. sim.me therefore changes when a session
+ * starts or ends. Former guests stay in the world as offline players; opening a room removes those of earlier rooms.
  *
  * HOW IT WORKS. The host collects commands, assigns them to ticks and broadcasts the ticks. Everybody, the host
  * included, executes the same ticks. A joining player gets sim.save() taken after some tick and all ticks after it.
@@ -27,7 +28,7 @@ import { LOCAL_PLAYER, MAX_PLAYERS, SIM_DT } from '../shared/types';
 import type {
   Command, CommandResult, EmoteId, NetError, NetSession, NetStatus, PlayerId, Presence, Sim,
 } from '../shared/types';
-import { idFromKey, loadKey, randomHex, type StorageLike } from './identity';
+import { idFromKey, loadKey, randomHex, roomKey, type StorageLike } from './identity';
 import { Link, relayUrl, type SocketFactory, type SocketLike } from './link';
 import { Playback, type TickData } from './playback';
 import {
@@ -45,6 +46,8 @@ export interface NetExtras {
   ownSave(): string;
   /** Turns the current guest world into the own one (and leaves the session if still connected). false if there is none. */
   adoptWorld(): boolean;
+  /** How often adoptWorld() succeeded; tells a kept guest world from the own one coming back. */
+  readonly adoptions: number;
 }
 export type Net = NetSession & NetExtras;
 
@@ -81,6 +84,8 @@ const PING_MS = 2000;
 const PUMP_MS = 50;
 const PUMP_IDLE_MS = 120; // frames missing for this long: the tab is hidden
 const MAX_STRIKES = 20;
+/** The sim refuses new players beyond this many records, offline ones included. */
+const MAX_RECORDS = 64;
 /** Commands per second and guest. The guest limits itself a little lower, so honest players never lose one. */
 const HOST_CMD = [40, 120] as const;
 const GUEST_CMD = [30, 90] as const;
@@ -154,6 +159,7 @@ export function createNet(local: Sim, options: NetOptions = {}): Net {
   let me: PlayerId = LOCAL_PLAYER;
   let world: 'own' | 'guest' = 'own';
   let stash: string | null = null;
+  let adoptions = 0;
   let session: HostState | GuestState | null = null;
   let pending: Pending | null = null;
   let profile = { name: 'Player', color: 0xffffff };
@@ -211,6 +217,32 @@ export function createNet(local: Sim, options: NetOptions = {}): Net {
   const joinCommand = (): Command => ({ type: 'join', ...profile });
   function othersLeave(keep?: { has(id: PlayerId): boolean }): void {
     for (const p of [...local.state.players.values()]) if (p.online && p.id !== me && !keep?.has(p.id)) applySafe({ type: 'leave' }, p.id);
+  }
+
+  /**
+   * Removes the records of everybody who is offline. Guests of earlier rooms can never come back (their id belonged to
+   * the room), and without this a world would refuse all new guests one day. Works on the save, the sim has no command for it.
+   */
+  function forgetOffline(): boolean {
+    const gone = new Set<unknown>();
+    for (const p of [...local.state.players.values()]) {
+      if (p.online || p.id === me || p.id === LOCAL_PLAYER) continue;
+      gone.add(p.id);
+      if (!p.carry.length) continue;
+      // Goods in their hands leave the books the regular way.
+      applySafe({ type: 'join', name: p.name || 'Player', color: p.color }, p.id);
+      applySafe({ type: 'dropCarry' }, p.id);
+      applySafe({ type: 'leave' }, p.id);
+    }
+    if (!gone.size) return false;
+    return guarded(() => {
+      const o = JSON.parse(local.save()) as Record<string, unknown>;
+      for (const k of ['players', 'clocks']) {
+        const list = o[k];
+        if (Array.isArray(list)) o[k] = (list as unknown[][]).filter((e) => !gone.has(e[0]));
+      }
+      return local.load(JSON.stringify(o));
+    }) === true;
   }
 
   // ---------- time ----------
@@ -367,6 +399,7 @@ export function createNet(local: Sim, options: NetOptions = {}): Net {
         retryDelay = 0;
         if (pending) {
           othersLeave();
+          forgetOffline();
           s.queue.push([me, joinCommand()]);
           lastDrive = now();
         }
@@ -477,16 +510,19 @@ export function createNet(local: Sim, options: NetOptions = {}): Net {
     const cmds = s.queue.splice(0, COMMANDS_PER_TICK);
     if (s.batchCmds.length + cmds.length > LIMITS.commandsPerBatch) flush(s);
     const n = ++s.tick;
+    let crowded = false;
     for (const [id, cmd] of cmds) {
       applySafe(cmd, id);
       s.batchCmds.push([s.batchTicks, id, cmd]);
       const g = cmd.type === 'join' ? s.guests.get(id) : undefined;
       if (g) {
         g.joined = local.state.players.has(id);
-        if (!g.joined && g.conn !== null) s.link?.send(`k${g.conn}:roomFull`);
+        if (!g.joined && local.state.players.size >= MAX_RECORDS) crowded = true;
+        else if (!g.joined && g.conn !== null) s.link?.send(`k${g.conn}:roomFull`);
       }
     }
     guarded(() => local.tick(SIM_DT));
+    if (crowded && forgetOffline()) reseat(s);
     s.batchTicks++;
     if (n % CHECK_EVERY === 0) s.batchSums.push([n, guarded(() => local.checksum()) ?? 0]);
 
@@ -603,7 +639,7 @@ export function createNet(local: Sim, options: NetOptions = {}): Net {
   function askSnapshot(s: GuestState, how: 'hi' | 'rs'): void {
     if (how === 'hi') interrupted(s);
     s.askedAt = now();
-    toHost(s.link, how === 'rs' ? { t: 'rs' } : { t: 'hi', key: myKey(), inst, ...profile, ...(s.id ? { want: s.id } : null) });
+    toHost(s.link, how === 'rs' ? { t: 'rs' } : { t: 'hi', key: roomKey(myKey(), s.room), inst, ...profile, ...(s.id ? { want: s.id } : null) });
   }
 
   function guestMessage(s: GuestState, text: string): void {
@@ -615,7 +651,7 @@ export function createNet(local: Sim, options: NetOptions = {}): Net {
         if (!s.play.push(m, now()) && !s.askedAt) { interrupted(s); askSnapshot(s, 'rs'); }
         break;
       case 'snap':
-        if (!m.me.startsWith(idFromKey(myKey()))) return;
+        if (!m.me.startsWith(idFromKey(roomKey(myKey(), s.room)))) return;
         s.snap = { id: m.s, tick: m.n, len: m.len, parts: m.parts, chunks: [], size: 0, me: m.me };
         s.askedAt = now();
         if (s.synced && m.n <= s.play.received) s.play.keepAfter = m.n;
@@ -738,9 +774,12 @@ export function createNet(local: Sim, options: NetOptions = {}): Net {
   }
   /** The world was replaced from outside. The player on this machine has to exist in it. */
   function replaced(): void {
-    if (session?.kind === 'host' && inLockstep()) reseat(session);
-    else if (!local.state.players.has(me)) local.apply(joinCommand(), me);
+    if (session?.kind === 'host' && inLockstep()) return reseat(session);
+    // Saved while hosting: the guests of back then are not here, and one of them may hold what everybody needs.
+    if (!session || session.kind === 'host') othersLeave();
+    if (!local.state.players.has(me)) local.apply(joinCommand(), me);
   }
+  if (!session) othersLeave(); // the app loads its save before it creates the net
   const locked = (): boolean => session?.kind === 'guest' && session.loaded;
 
   const sim: Sim = {
@@ -780,6 +819,7 @@ export function createNet(local: Sim, options: NetOptions = {}): Net {
     get room() { return room; },
     get pingMs() { return ping; },
     get world() { return world; },
+    get adoptions() { return adoptions; },
     host: (relay, name, color) => begin(relay, name, color, newHost),
     join: (relay, code, name, color) => begin(relay, name, color, () => {
       const r = normalizeRoom(code);
@@ -812,6 +852,7 @@ export function createNet(local: Sim, options: NetOptions = {}): Net {
       }
       world = 'own';
       stash = null;
+      adoptions++;
       status = 'offline'; error = null;
       notify();
       return true;
