@@ -10,8 +10,9 @@ export class Batch {
   mesh!: THREE.InstancedMesh; inst!: THREE.InstancedBufferAttribute; fx!: THREE.InstancedBufferAttribute;
   count = 0;
   private owners: SlotOwner[] = []; private cap = 0;
-  readonly model: ModelData; private readonly root: THREE.Object3D;
-  constructor(root: THREE.Object3D, model: ModelData, cap = 8) { this.root = root; this.model = model; this.make(cap); }
+  readonly model: ModelData; private readonly root: THREE.Object3D; private readonly far: boolean;
+  /** far = simplified version of the same geometry for distant machines. */
+  constructor(root: THREE.Object3D, model: ModelData, cap = 8, far = false) { this.root = root; this.model = model; this.far = far; this.make(cap); }
   private make(cap: number): void {
     const old = this.mesh as THREE.InstancedMesh | undefined, g = new THREE.BufferGeometry(), src = this.model.geometry;
     for (const k of Object.keys(src.attributes)) g.setAttribute(k, src.attributes[k]!); g.setIndex(src.index);
@@ -21,6 +22,7 @@ export class Batch {
     const m = new THREE.InstancedMesh(g, machineMaterial(), cap);
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.customDepthMaterial = machineDepthMaterial();
     m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.matrixAutoUpdate = false;
+    const n = this.model.farCount, small = () => g.setDrawRange(0, n), full = () => g.setDrawRange(0, this.far ? n : Infinity); full(); m.onBeforeShadow = small; m.onAfterShadow = full; // shadows never need the details
     if (old) { m.instanceMatrix.array.set(old.instanceMatrix.array); inst.array.set(this.inst.array); fx.array.set(this.fx.array); this.root.remove(old); old.dispose(); }
     this.mesh = m; this.inst = inst; this.fx = fx; this.cap = cap; m.count = this.count; m.visible = this.count > 0; this.root.add(m);
   }

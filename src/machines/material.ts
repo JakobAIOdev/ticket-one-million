@@ -34,7 +34,7 @@ export const UNI = {
 
 const VERT_PARS = /* glsl */ `
 attribute vec4 aCol; attribute vec4 aDat;
-attribute vec4 aInst; // part base, visibility mask, level, status
+attribute vec4 aInst; // part base, visibility mask (+128 = far version), level, status
 attribute vec4 aFx;   // flash, belt speed, seed, run
 uniform highp sampler2D uParts;
 varying vec4 vCol; varying vec2 vUvw; flat varying vec4 vSurf; varying vec4 vFx;
@@ -49,7 +49,7 @@ const VERT_POS = /* glsl */ `
   mat4 pm = partMatrix();
 #endif
 transformed = (pm * vec4(transformed, 1.0)).xyz;
-if ((int(aDat.y + 0.5) & int(aInst.y + 0.5)) == 0) transformed = vec3(0.0);
+if ((int(aDat.y + 0.5) & int(aInst.y + 0.5) & 127) == 0 || (aDat.w > 1.5 && aInst.y < 127.5)) transformed = vec3(0.0);
 `;
 const FRAG_PARS = /* glsl */ `
 uniform sampler2D uAtlas, uDetail; uniform float uTime; uniform vec3 uTrim[6];
@@ -67,7 +67,8 @@ const FRAG_COLOR = /* glsl */ `
   else if (sf == 4) { c *= 0.88 + 0.2 * d.a; mMetal = 0.85; mRough = 0.27 + 0.14 * d.b; wear = 0.35; }
   else if (sf == 5) { c *= 0.97 + 0.05 * d.a; mRough = 0.9; wear = 0.0; }
   else if (sf == 6) {
-    float k = vUvw.y + abs(vUvw.x) * 0.55 - uTime * vFx.y, s = fract(k * 2.0), w = fwidth(k * 2.0);
+    vec2 q = vUvw; if (q.x > 5.0) { q.x -= 10.0; float r = length(q); q = vec2(r - 1.0, 1.57 - atan(q.y, q.x)); } // corners carry their offset from the bend's centre
+    float k = q.y + abs(q.x) * 0.55 - uTime * vFx.y, s = fract(k * 2.0), w = fwidth(k * 2.0);
     float line = smoothstep(0.0, w + 0.03, s) * (1.0 - smoothstep(0.2, 0.23 + w, s));
     c = mix(vec3(0.052, 0.049, 0.052), vFx.y > 5.0 ? vec3(0.42, 0.10, 0.05) : vec3(0.17, 0.155, 0.13), line * (1.0 - smoothstep(0.35, 0.8, w))); mRough = 0.85; wear = 0.0;
   }
@@ -78,7 +79,7 @@ const FRAG_COLOR = /* glsl */ `
     c = l; mGlow = l * (st < 0.5 ? 1.3 : st < 1.5 ? 0.25 : 1.1 + 0.8 * sin(uTime * 5.0)); mRough = 0.3;
   }
   else if (sf == 10) { c *= 0.9 + 0.2 * d.a; mRough = 0.9; }
-  else if (sf == 11) { mRough = 0.08; mMetal = 0.35; }
+  else if (sf == 11) { float f = pow(1.0 - abs(normalize(vNormal).z), 2.0); c = mix(c * 0.55, vec3(0.86, 0.97, 0.98), 0.25 + 0.75 * f); mGlow = c * 0.12; mRough = 0.06; }
   else if (sf == 12) { vec4 k = texture2D(uAtlas, vUvw); c = c * (1.0 - k.a) + k.rgb; mRough = 0.85; }
   else if (sf == 13) { mRough = 0.8; wear = 0.0; }
   else { c *= 0.92 + 0.13 * d.a; mRough = 0.55 + 0.12 * d.a; wear = 0.2; }
@@ -122,7 +123,7 @@ export function machineDepthMaterial(): THREE.MeshDepthMaterial {
 export function overlayMaterial(kind: 'outline' | 'ghost'): THREE.ShaderMaterial {
   const ghost = kind === 'ghost';
   return new THREE.ShaderMaterial({
-    uniforms: { ...UNI, uColor: { value: new THREE.Color(0xffe9a8) }, uWidth: { value: 0.045 } }, transparent: ghost, depthWrite: true, side: ghost ? THREE.FrontSide : THREE.BackSide,
+    uniforms: { ...UNI, uColor: { value: new THREE.Color(0xffc040) }, uWidth: { value: 0.045 } }, transparent: ghost, depthWrite: true, side: ghost ? THREE.FrontSide : THREE.BackSide,
     vertexShader: `#include <common>\n${VERT_PARS}\nuniform float uWidth; varying vec3 vN; varying vec3 vW; varying vec3 vL;
       void main(){ mat4 pm = partMatrix(); vec3 transformed = position; vec3 n = normalize(mat3(pm) * normal); vCol = aCol; vUvw = uv; vSurf = vec4(aDat.z); vFx = aFx;
       ${VERT_POS} vec4 w = modelMatrix * instanceMatrix * vec4(transformed, 1.0); vN = normalize(mat3(modelMatrix * instanceMatrix) * n); vL = transformed;

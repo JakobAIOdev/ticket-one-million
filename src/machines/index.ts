@@ -29,7 +29,7 @@ class Ent implements SlotOwner {
   x = 0; z = 0; yaw = 0; radius = 1; hw = 1; hd = 1; mask = 1;
   born = 0; dying = -1; squash = 0; flash = 0; pulse = 0; run = 0; bad = 0; lastStatus: MachineStatus = 'ok';
   t = 0; p = 0; pp = 0; simP = 0; simPrev = 0; eff = 0; level = 1; seed: number;
-  linkYaw = 0;
+  far = false;
   readonly mem = new Float32Array(4);
   readonly uid: number; readonly m: Machine; readonly def: MachineDef;
   constructor(m: Machine) { this.m = m; this.uid = m.uid; this.def = MACHINES[m.def]; this.seed = ((m.uid * 2654435761) >>> 0) / 4294967296; }
@@ -43,7 +43,7 @@ interface Flight { item: Item; ax: number; ay: number; az: number; bx: number; b
 
 export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
   const root = new THREE.Group(); root.name = 'machines'; ctx.scene.add(root);
-  const store = new PartStore(), batches = new Map<ModelData, Batch>(), ents = new Map<number, Ent>(), dying: Ent[] = [], interns = new Map<number, InternEnt>();
+  const store = new PartStore(), batches = new Map<ModelData, Batch>(), farBatches = new Map<ModelData, Batch>(), ents = new Map<number, Ent>(), dying: Ent[] = [], interns = new Map<number, InternEnt>();
   const goods = new Goods(), flyers = createItemMesh(64), flights: Flight[] = [], fx = new Particles(), icons = new StatusIcons();
   root.add(goods.mesh, flyers.mesh, fx.mesh, icons.mesh);
   const frustum = new THREE.Frustum(), pv = new THREE.Matrix4(), sphere = new THREE.Sphere();
@@ -53,6 +53,10 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
   let time = 0, beltsDirty = false, lastTick = -1, clearLater = false;
 
   const batchFor = (m: ModelData): Batch => { let b = batches.get(m); if (!b) batches.set(m, (b = new Batch(root, m, 16))); return b; };
+
+  const farFor = (m: ModelData): Batch => { let b = farBatches.get(m); if (!b) farBatches.set(m, (b = new Batch(root, m, 16, true))); return b; };
+  /** Moves a machine between the detailed and the far batch. */
+  function setFar(e: Ent, far: boolean): void { e.far = far; e.batch.remove(e); e.batch = far ? farFor(e.model) : batchFor(e.model); e.batch.add(e); pose_(e); sync(e); }
 
   // ---------- part matrices ----------
   const world = new Float32Array(64 * 12); // composed matrices of the current model, for parents
@@ -100,7 +104,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
   function assign(e: Ent, model: ModelData): void {
     if (e.model === model) return;
     if (e.batch) { e.batch.remove(e); store.release(e.base, e.model.parts.length - 1); }
-    e.model = model; e.batch = batchFor(model); e.batch.add(e); e.base = store.alloc(model.parts.length - 1); restParts(model, e.base);
+    e.model = model; e.batch = e.far ? farFor(model) : batchFor(model); e.batch.add(e); e.base = store.alloc(model.parts.length - 1); restParts(model, e.base);
   }
   function addMachine(m: Machine, pop: boolean): Ent {
     const e = new Ent(m); assign(e, modelOf(m.def)); place(e); e.born = pop ? 0 : 1; e.simP = e.simPrev = e.p = m.progress; ents.set(m.uid, e); pose_(e); sync(e);
@@ -115,7 +119,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
     e.batch.setMatrix(e.slot, e.x, 0, e.z, e.yaw, Math.max(0.001, s), Math.max(0.001, y), Math.max(0.001, s));
   }
   function sync(e: Ent): void {
-    const m = e.m; e.batch.setInst(e.slot, e.base, m.def === 'belt' || m.def === 'fastBelt' ? e.mask : 1 << (m.level - 1), m.level, STATUS_CODE[m.status]);
+    const m = e.m; e.batch.setInst(e.slot, e.base, m.def === 'belt' || m.def === 'fastBelt' ? e.mask + (e.far ? 128 : 0) : (1 << (m.level - 1)) + (e.far ? 128 : 0), m.level, STATUS_CODE[m.status]);
     e.batch.setFx(e.slot, e.flash, m.def === 'fastBelt' ? 8 : m.def === 'belt' ? 3 : 1.6, e.seed, Math.round(e.run * 16) / 16);
   }
   function dust(e: Ent, n: number): void { for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; fx.spawn('dust', e.x + Math.cos(a) * e.hw, 0.15, e.z + Math.sin(a) * e.hd, 1, Math.cos(a) * 1.6, 0, Math.sin(a) * 1.6); } }
@@ -144,7 +148,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
       const o = ents.get(e.m.link); if (!o || (o.m.link === e.uid && o.uid < e.uid)) continue;
       const p: Pipe = { slot: -1, a: e.uid, b: o.uid }; b.add(p); pipes.push(p);
       const dx = o.x - e.x, dz = o.z - e.z, l = Math.hypot(dx, dz);
-      b.setMatrix(p.slot, (e.x + o.x) / 2, PIPE_Y, (e.z + o.z) / 2, Math.atan2(dx, dz), 1, 1, Math.max(0.1, l)); b.setInst(p.slot, 0, 255, 1, 0); b.setFx(p.slot, 0, 0, 0, 1);
+      b.setMatrix(p.slot, (e.x + o.x) / 2, PIPE_Y, (e.z + o.z) / 2, Math.atan2(dx, dz), 1, 1, Math.max(0.1, l)); b.setInst(p.slot, 0, 127, 1, 0); b.setFx(p.slot, 0, 0, 0, 1);
     }
   }
 
@@ -170,7 +174,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
       body.y = Math.abs(s) * 0.09 * e.walk; body.rz = s * 0.07 * e.walk; body.rx = 0.1 * e.walk; body.sy = 1 + Math.sin(time * 2.4 + e.seed * 9) * 0.015 - Math.abs(s) * 0.03 * e.walk;
       if (carry) { L.x = -0.13; R.x = 0.13; L.z = R.z = 0.34; L.y = R.y = 0.08; } else { L.z = s * 0.22 * e.walk; R.z = -s * 0.22 * e.walk; L.y = Math.abs(s) * 0.05; R.y = Math.abs(s) * 0.05; }
       if (ps[4]) ps[4].ry = time * 6 + e.phase;
-      writeParts(model, e.base); b.setMatrix(e.slot, x, 0, z, e.yaw); b.setInst(e.slot, e.base, 255, 1, 0); b.setFx(e.slot, 0, 0, e.seed, 1);
+      writeParts(model, e.base); b.setMatrix(e.slot, x, 0, z, e.yaw); b.setInst(e.slot, e.base, 127, 1, 0); b.setFx(e.slot, 0, 0, e.seed, 1);
     }
   }
 
@@ -187,7 +191,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
       const c = m.belt, tun = m.def === 'tunnel'; let kind: Parameters<typeof beltPose>[0] = m.def === 'splitter' ? 'splitter' : m.def === 'merger' ? 'merger' : 'belt';
       if (tun) { const o = m.link !== null ? byUid(m.link) : undefined; if (o) { const s = STEP[m.dir]!; kind = (o.x - m.x) * s.x + (o.y - m.y) * s.y > 0 ? 'tunnelIn' : 'tunnelOut'; } }
       for (let i = 0; i < c.length; i++) {
-        const b = c[i]!; beltPose(kind, m.dir, b.from, b.t, pose);
+        const b = c[i]!; beltPose(kind, m.dir, b.from, e.mask < 127 && e.mask & 64 ? b.t * 0.76 : b.t, pose); // stop short of an open end
         let gap = 9; for (let j = 0; j < c.length; j++) { const q = c[j]!.t - b.t; if (j !== i && q >= 0 && q < gap) gap = q; } // shingle when packed, like a newspaper belt
         const tilt = gap * CELL < 0.95 || (gap === 9 && c.length > 2) ? 0.2 : 0;
         show(b.item, e.x + pose.x, BELT_TOP + 0.012 + pose.y + tilt * 0.42, e.z + pose.z, pose.yaw, tilt);
@@ -220,7 +224,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
   }
 
   function rebuild(): void {
-    for (const b of batches.values()) b.clear();
+    for (const b of batches.values()) b.clear(); for (const b of farBatches.values()) b.clear();
     for (const e of ents.values()) store.release(e.base, e.model.parts.length - 1); for (const e of dying) store.release(e.base, e.model.parts.length - 1);
     const im = interns.size ? internModel().parts.length - 1 : 0; for (const e of interns.values()) store.release(e.base, im);
     ents.clear(); dying.length = 0; interns.clear(); pipes = []; flights.length = 0; goods.clear(); hlUid = null; lastTick = -1;
@@ -242,7 +246,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
     if (!e) { if (hlMesh) hlMesh.visible = false; return; }
     if (hlModel !== e.model) { drop(hlMesh); hlMesh = overlay(e.model, outline); hlModel = e.model; }
     const h = hlMesh!, a = h.geometry.getAttribute('aInst') as THREE.InstancedBufferAttribute; h.visible = true;
-    a.setXYZW(0, e.base, e.batch.inst.array[e.slot * 4 + 1]!, e.m.level, 0); a.needsUpdate = true;
+    a.setXYZW(0, e.base, e.batch.inst.array[e.slot * 4 + 1]! % 128, e.m.level, 0); a.needsUpdate = true;
     h.instanceMatrix.array.set(e.batch.mesh.instanceMatrix.array.subarray(e.slot * 16, e.slot * 16 + 16)); h.instanceMatrix.needsUpdate = true;
   }
   let ghost: { def: MachineId; x: number; y: number; dir: Dir; valid: boolean } | null = null, gMesh: THREE.InstancedMesh | null = null, gDef: MachineId | null = null, gBase = 0, gx = 0, gz = 0, gyaw = 0, gPop = 0;
@@ -274,8 +278,10 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
   const thumbs = new Thumbs(ctx.renderer, store, (scene, id) => {
     const model = modelOf(id), b = new Batch(scene, model, 1), base = store.alloc(model.parts.length - 1), o: SlotOwner = { slot: -1 };
     for (const p of model.parts) p.reset();
+    const it: Item = { id: 0, kind: MACHINES[id].consumes ?? 'stamped', value: 1, refinements: [], golden: false }, ot: Item = { ...it, kind: MACHINES[id].produces ?? 'stamped' }, stack = createItemMesh(48);
+    stack.begin(); model.slots.forEach((s, k) => { for (let i = 0; i < Math.min(id === 'storage' ? 8 - k * 2 : 3, s.max); i++) stack.add(s.kind === 'in' ? it : ot, s.x + s.dx * i, s.y + s.dy * i, s.z + s.dz * i, s.yaw + ((i * 7) % 5 - 2) * 0.02); }); stack.end(); scene.add(stack.mesh);
     b.add(o); b.setMatrix(0, 0, 0, 0, 0); b.setInst(0, base, id === 'belt' || id === 'fastBelt' ? 107 : 1, 1, 0); b.setFx(0, 0, id === 'fastBelt' ? 8 : 1, 0, 1); writeParts(model, base);
-    return { batch: b, done: () => store.release(base, model.parts.length - 1) };
+    return { batch: b, done: () => { stack.dispose(); store.release(base, model.parts.length - 1); } };
   });
   let thumbWait = 1.5;
 
@@ -310,9 +316,11 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
       clearLater = false; lastTick = st; tickNo++; goods.begin(); for (const e of ents.values()) tickMachine(e); syncInterns(tickNo); goods.end();
     }
     pv.multiplyMatrices(ctx.camera.projectionMatrix, ctx.camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pv);
+    const farAt = ctx.quality === 'low' ? 18 : ctx.quality === 'medium' ? 30 : 55;
     icons.begin();
     for (const e of ents.values()) {
-      const m = e.m, moving = e.born < 1 || e.squash > 0;
+      const m = e.m, moving = e.born < 1 || e.squash > 0, d2 = (cam.x - e.x) ** 2 + (cam.z - e.z) ** 2 + cam.y * cam.y, lim = farAt * (e.far ? 0.92 : 1);
+      if (d2 > lim * lim !== e.far) setFar(e, !e.far);
       if (moving) { e.born = Math.min(1, e.born + dt * 2.2); e.squash = Math.max(0, e.squash - dt * 1.8); pose_(e); }
       if (e.flash > 0) e.flash = Math.max(0, e.flash - dt * 1.6);
       if (e.pulse > 0) e.pulse = Math.max(0, e.pulse - dt * 2.6);
@@ -358,7 +366,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
     setGhost(g) { ghost = g; },
     icon(def) { thumbs.env = ctx.scene.environment; return thumbs.get(def); },
     dispose() {
-      offs.forEach((f) => f()); for (const b of batches.values()) b.dispose(); drop(hlMesh); drop(gMesh); arrows.dispose(); arrowGeo.dispose(); (arrows.material as THREE.Material).dispose();
+      offs.forEach((f) => f()); for (const b of batches.values()) b.dispose(); for (const b of farBatches.values()) b.dispose(); drop(hlMesh); drop(gMesh); arrows.dispose(); arrowGeo.dispose(); (arrows.material as THREE.Material).dispose();
       outline.dispose(); ghostMat.dispose(); goods.items.dispose(); flyers.dispose(); fx.dispose(); icons.dispose(); thumbs.dispose(); store.tex.dispose(); root.removeFromParent();
     },
   };

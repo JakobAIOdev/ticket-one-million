@@ -24,24 +24,22 @@ export const beltStraight: ModelFn = (k) => {
     k.masked(shut, () => { k.box(s * RAIL, BELT_TOP - 0.2, 0, 0.16, 0.3, 1.99, PAL.wood, { r: 0.035 }); k.box(s * RAIL, RAIL_TOP - 0.004, 0, 0.07, 0.022, 1.99, 'trim', { r: 0 }); });
     k.masked(open, () => {
       for (const e of [-1, 1]) k.box(s * RAIL, BELT_TOP - 0.2, e * 0.86, 0.17, 0.32, 0.27, PAL.brass, { r: 0.035 });
-      k.box(s * 0.82, BELT_TOP - 0.2, 0, 0.36, 0.17, 1.46, PAL.metal, { r: 0.03 });
+      k.box(s * 0.82, BELT_TOP - 0.2, 0, 0.36, 0.17, 1.46, PAL.metal, { r: 0 });
       const a = s * 1, b = s * 0.62; // short feeder strip running inwards
       const p = s < 0 ? [[a, 0.66], [b, 0.66], [b, -0.66], [a, -0.66]] : [[b, 0.66], [a, 0.66], [a, -0.66], [b, -0.66]];
       k.beltQuad(p.map(([x, z]) => [x, BELT_TOP - 0.004, z]) as never, p.map(([x, z]) => [z, -Math.abs(x!)]) as never);
     });
   }
-  k.masked(TAIL, () => { k.cyl(0, BELT_TOP - 0.085, 0.95, 0.09, 1.3, PAL.brass, { axis: 'x', seg: 10 }); });
-  k.masked(HEAD, () => { k.cyl(0, BELT_TOP - 0.085, -0.95, 0.09, 1.3, PAL.brass, { axis: 'x', seg: 10 }); });
+  k.masked(TAIL, () => { k.cyl(0, BELT_TOP - 0.085, 0.95, 0.09, 1.3, PAL.brass, { axis: 'x', seg: 8, bevel: 0 }); });
+  k.masked(HEAD, () => { k.cyl(0, BELT_TOP - 0.085, -0.95, 0.09, 1.3, PAL.brass, { axis: 'x', seg: 8, bevel: 0 }); });
 };
 /** Goods come from the west (side = -1) or east (+1) and leave to the north. */
 const corner = (side: -1 | 1): ModelFn => (k) => {
   k.autoPorts = false;
-  const cx = side, cz = -1, N = 12, a0 = side < 0 ? 0 : Math.PI / 2, y = BELT_TOP;
+  const cx = side, cz = -1, N = 8, a0 = side < 0 ? 0 : Math.PI / 2, y = BELT_TOP;
   const at = (r: number, i: number): [number, number, number] => { const a = a0 + (i / N) * (Math.PI / 2); return [cx + Math.cos(a) * r, y, cz + Math.sin(a) * r]; };
-  for (let i = 0; i < N; i++) for (const [r0, r1] of [[0.34, 1], [1, 1.66]] as const) { // split along the middle so that the chevrons bend cleanly
-    const v0 = (side < 0 ? 1 - i / N : i / N) * 1.57, v1 = (side < 0 ? 1 - (i + 1) / N : (i + 1) / N) * 1.57;
-    k.beltQuad([at(r0, i + 1), at(r1, i + 1), at(r1, i), at(r0, i)], [[r0 - 1, v1], [r1 - 1, v1], [r1 - 1, v0], [r0 - 1, v0]]);
-  }
+  const uv = (p: [number, number, number]): [number, number] => [10 + Math.abs(p[0] - cx), p[2] - cz]; // the shader bends the chevrons in polar coordinates
+  for (let i = 0; i < N; i++) { const q = [at(0.34, i + 1), at(1.66, i + 1), at(1.66, i), at(0.34, i)] as [number, number, number][]; k.beltQuad(q as never, q.map(uv)); }
   const sweep = (r0: number, r1: number, y0: number, y1: number, c: number | 'trim') => k.lathe(cx, 0, cz, [[r0, y0], [r1, y0], [r1, y1], [r0, y1], [r0, y0]], c, { start: a0, arc: Math.PI / 2, seg: 8 });
   sweep(0.34, 1.66, y - 0.17, y - 0.02, PAL.metal);
   for (const r of [1 - RAIL, 1 + RAIL]) { sweep(r - 0.08, r + 0.08, y - 0.2, RAIL_TOP, PAL.wood); sweep(r - 0.035, r + 0.035, RAIL_TOP, RAIL_TOP + 0.018, 'trim'); }
@@ -64,7 +62,7 @@ export function beltShape(m: Machine, at: Lookup, get: (uid: number) => Machine 
   const side = (r: number) => { const s = STEP[(r + m.dir) % 4]!; return feeds(at(m.x + s.x, m.y + s.y), m.x, m.y, get); };
   const back = side(2), west = side(3), east = side(1), f = STEP[m.dir]!, next = at(m.x + f.x, m.y + f.y);
   out.shape = !back && west !== east ? (west ? 1 : 2) : 0;
-  out.mask = out.shape ? 255 : ALWAYS | (west ? L_OPEN : L_SHUT) | (east ? R_OPEN : R_SHUT) | (back ? 0 : TAIL) | (next ? 0 : HEAD);
+  out.mask = out.shape ? 127 : ALWAYS | (west ? L_OPEN : L_SHUT) | (east ? R_OPEN : R_SHUT) | (back ? 0 : TAIL) | (next ? 0 : HEAD);
 }
 
 export interface Pose { x: number; y: number; z: number; yaw: number }

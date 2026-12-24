@@ -37,7 +37,7 @@ const tunnel: ModelFn = (k) => {
   k.autoPorts = false;
   // low brick portal, open at both ends; goods dive under the apron
   for (const s of [-1, 1]) {
-    k.box(s * 0.84, 0, 0, 0.3, 0.98, 1.9, PAL.terracotta, { r: 0.05 });
+    k.box(s * 0.84, 0, 0, 0.3, 1.32, 1.86, PAL.terracotta, { r: 0.05 });
     for (const z of [-0.8, 0.8]) k.box(s * 0.84, 0, z, 0.36, 1.06, 0.36, PAL.concrete, { r: 0.06 });
   }
   const arch: [number, number][] = [[-1, 0], [-0.69, 0]]; for (let i = 0; i <= 8; i++) { const a = Math.PI - (i / 8) * Math.PI; arch.push([Math.cos(a) * 0.69, 0.02 + Math.sin(a) * 0.3]); } arch.push([1, 0], [1, 0.52], [-1, 0.52]);
@@ -53,7 +53,7 @@ const tubeMail: ModelFn = (k) => {
   k.cyl(0, 0.14, 0, 0.62, 0.95, PAL.officeBlue, { r2: 0.52 });
   k.ring(0, 0.3, 0, 0.62, 0.05, 'trim'); k.ring(0, 1.08, 0, 0.54, 0.06, PAL.brass);
   k.cyl(0, 1.08, 0, 0.44, 0.3, PAL.brass, { r2: 0.34 });
-  k.cyl(0, 1.36, 0, 0.3, 1.5, 0xcfe6e4, { surf: 'glass', bevel: 0 });
+  k.cyl(0, 1.36, 0, 0.3, 1.5, 0x9fd0d2, { surf: 'glass', bevel: 0 });
   for (const y of [1.42, 2.05, 2.72]) k.ring(0, y, 0, 0.31, 0.045, PAL.brass);
   k.ball(0, 2.98, 0, 0.36, PAL.brass, { scale: [1, 0.85, 1] });
   k.lvl(3, 5, () => { for (const s of [-1, 1]) { k.pipe([[s * 0.5, 0.7, 0.1], [s * 0.8, 0.8, 0.1], [s * 0.8, 1.6, 0.05], [s * 0.32, 2.05, 0]], 0.06, 'trim'); } });

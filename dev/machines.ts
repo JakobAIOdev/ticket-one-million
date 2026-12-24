@@ -32,7 +32,7 @@ function gallery(cat?: string, level = 1) {
 function single(id: MachineId, ls: number[] = [1], dir: Dir = 0) {
   F.clear(); F.setGallery(true); const d = MACHINES[id], w = dir % 2 ? d.h : d.w;
   ls.forEach((l, i) => { const m = F.add(id, i * (w + 1), 0, dir, l); if (id === 'storage') for (let k = 0; k < 12 * l; k++) m.output.push(F.item('stamped')); if (id === 'tubeMail' || id === 'formCannon') m.link = m.uid; });
-  const n = ls.length * (w + 1) - 1; target.set(n, d.h * 0.35 + 0.35, d.h); dist = Math.max(n * 2.1, d.h * 2, 3) * 1.25 + 2.2; F.emit('loaded', {});
+  const n = ls.length * (w + 1) - 1; target.set(n, d.h * 0.35 + 0.35, d.h); dist = Math.max(n * 2.1, d.h * 2, 3) * 0.95 + 2; F.emit('loaded', {});
 }
 function factory() {
   F.clear(); F.setGallery(false); const A = F.add;

@@ -107,6 +107,8 @@ export interface ModelData {
   slots: Slot[];
   height: number;
   tris: number;
+  /** Index count of the far version: only big primitives and low-detail people. */
+  farCount: number;
 }
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _n = new THREE.Vector3();
@@ -154,6 +156,8 @@ export class Kit {
   private pos: number[] = []; private nor: number[] = []; private uvs: number[] = []; private col: number[] = []; private dat: number[] = [];
   private idx: number[] = [];
   private occ: Occ[] = [];
+  /** First index of every primitive and whether it is for near (1), far (2) or both (0). */
+  private prims: { at: number; lod: number }[] = []; private lod = 0;
   private part_ = 0; private mask = 255; private seed = 7; private jitter = 1;
   constructor(def: MachineDef) { this.def = def; }
 
@@ -290,7 +294,7 @@ export class Kit {
   }
   /** Raw belt-surface quads: corners a, b, c, d counter-clockwise from above; uv.v runs along the travel direction in metres. */
   beltQuad(p: [V3, V3, V3, V3], uv: [number, number][]): void {
-    _m.identity(); _n3.identity(); const b = this.count();
+    this.prims.push({ at: this.idx.length, lod: this.lod }); _m.identity(); _n3.identity(); const b = this.count();
     p.forEach((q, i) => this.vert(q[0], q[1], q[2], 0, 1, 0, uv[i]![0], uv[i]![1], PAL.rubber, 'conveyor'));
     this.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
@@ -350,7 +354,10 @@ export class Kit {
     const look: PersonLook = { ...base, hat: 'visor', cloth: PAL.officeBlue, hatColor: PAL.stampRed, trim: 0xefe3c4, glasses: 'round', bag: 'none', height: 1, girth: 1, ...o.look };
     const lod = o.detail ?? 'high', w = look.height * look.girth, c = Math.cos(ry), sn = Math.sin(ry);
     const at = (dx: number, dy: number, dz: number): V3 => [x + (dx * c + dz * sn) * s, y + dy * s, z + (-dx * sn + dz * c) * s];
-    const body = this.part([x, y, z], () => this.geo(createPersonGeometry(look, lod, { hands: false }), x, y, z, 0xffffff, { rot: R, scale: S, surf: 'skin' }), o.parent ?? null);
+    const body = this.part([x, y, z], () => {
+      this.lod = 1; this.geo(createPersonGeometry(look, lod, { hands: false }), x, y, z, 0xffffff, { rot: R, scale: S, surf: 'skin' });
+      this.lod = 2; this.geo(createPersonGeometry(look, 'low', { hands: false }), x, y, z, 0xffffff, { rot: R, scale: S, surf: 'skin' }); this.lod = 0;
+    }, o.parent ?? null);
     const hand = (f: 1 | -1) => { const p = at(HAND_REST.x * w * f, HAND_REST.y * look.height, HAND_REST.z * look.height); return this.part(p, () => this.geo(createHandGeometry(look, f), p[0], p[1], p[2], 0xffffff, { rot: R, scale: S, surf: 'skin' }), body); };
     return { body, handL: hand(1), handR: hand(-1) };
   }
@@ -372,6 +379,7 @@ export class Kit {
   private rnd(): number { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
   private count(): number { return this.pos.length / 3; }
   private xf(x: number, y: number, z: number, rot?: V3, axis?: 'x' | 'y' | 'z', scale?: V3): void {
+    this.prims.push({ at: this.idx.length, lod: this.lod });
     _e.set(rot?.[0] ?? 0, rot?.[1] ?? 0, rot?.[2] ?? 0); _q.setFromEuler(_e);
     if (axis === 'x') _q.multiply(new THREE.Quaternion(0, 0, -Math.SQRT1_2, Math.SQRT1_2));
     else if (axis === 'z') _q.multiply(new THREE.Quaternion(Math.SQRT1_2, 0, 0, Math.SQRT1_2));
@@ -385,7 +393,7 @@ export class Kit {
     if (color instanceof THREE.Color) _c.copy(color); else _c.set(trim ? 0xffffff : color);
     const j = trim ? 1 : this.jitter, enc = (f: number) => Math.min(255, Math.round(Math.sqrt(f * j) * 255));
     this.col.push(enc(_c.r), enc(_c.g), enc(_c.b), 255);
-    this.dat.push(this.part_, this.mask, SURF[surf ?? surfOf(color)] + (trim ? 32 : 0), 0);
+    this.dat.push(this.part_, this.mask, SURF[surf ?? surfOf(color)] + (trim ? 32 : 0), this.lod);
   }
   private rev(rings: Ring[], seg: number, start: number, arc: number, color: Colour, surf: Surf | undefined): void {
     const b = this.count(), n = rings.length;
@@ -427,11 +435,20 @@ export class Kit {
       }
       this.col[i * 4 + 3] = Math.round(255 * Math.max(0.28, 1 - occ));
     }
+    // big primitives and far-only people first, details last: the far version is just a shorter draw range
+    const big: number[] = [], small: number[] = [], lo = [0, 0, 0], hi = [0, 0, 0];
+    this.prims.forEach((q, i) => {
+      const end = this.prims[i + 1]?.at ?? this.idx.length; lo.fill(1e9); hi.fill(-1e9);
+      for (let j = q.at; j < end; j++) for (let a = 0; a < 3; a++) { const v = P[this.idx[j]! * 3 + a]!; if (v < lo[a]!) lo[a] = v; if (v > hi[a]!) hi[a] = v; }
+      const size = Math.hypot(hi[0]! - lo[0]!, hi[1]! - lo[1]!, hi[2]! - lo[2]!), out = q.lod === 2 || (q.lod === 0 && size > 0.55) ? big : small;
+      for (let j = q.at; j < end; j++) out.push(this.idx[j]!);
+    });
+    const farCount = big.length; this.idx = big; for (const v of small) big.push(v);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2));
     g.setAttribute('aCol', new THREE.BufferAttribute(new Uint8Array(this.col), 4, true)); g.setAttribute('aDat', new THREE.BufferAttribute(new Uint8Array(this.dat), 4, false));
     g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(this.idx, 1) : new THREE.Uint16BufferAttribute(this.idx, 1));
-    return { geometry: g, parts: this.parts, animate, slots: this.slots, height: this.pickHeight || height, tris: this.idx.length / 3 };
+    return { geometry: g, parts: this.parts, animate, slots: this.slots, height: this.pickHeight || height, tris: this.idx.length / 3, farCount };
   }
 }

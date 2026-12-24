@@ -7,6 +7,6 @@ import type { ModelData } from '../kit';
 export const internModel = (): ModelData => buildModel('internOffice', (k) => { k.autoPorts = false; k.person(0, 0, 0, { seed: 5, look: { hat: 'propeller', cloth: PAL.sage, hatColor: PAL.brass, trim: PAL.officeBlue, outfit: 'tie', glasses: 'none', hair: 'short', height: 0.92 } }); }, 'intern');
 /** Glass pipe between two tube stations, one metre long along Z, stretched by the instance. */
 export const tubePipeModel = (): ModelData => buildModel('tubeMail', (k) => {
-  k.autoPorts = false; k.cyl(0, 0, 0, 0.26, 1, 0xcfe6e4, { axis: 'z', surf: 'glass', bevel: 0 });
+  k.autoPorts = false; k.cyl(0, 0, 0, 0.26, 1, 0x9fd0d2, { axis: 'z', surf: 'glass', bevel: 0 });
   for (const z of [-0.33, 0, 0.33]) k.cyl(0, 0, z, 0.3, 0.012, PAL.brass, { axis: 'z', bevel: 0 });
 }, 'tubePipe');
