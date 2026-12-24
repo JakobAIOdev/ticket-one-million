@@ -180,7 +180,9 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
   }
 
   // ---------- goods ----------
-  function flightOf(id: number): Flight | null { for (let i = 0; i < flights.length; i++) if (flights[i]!.item.id === id) { const f = flights[i]!; flights.splice(i, 1); return f; } return null; }
+  /** Same flights by item id: hubs keep hundreds in the air while thousands of goods ask every tick. */
+  const inAir = new Map<number, Flight>();
+  function flightOf(id: number): Flight | null { const f = inAir.get(id); if (!f) return null; inAir.delete(id); const i = flights.indexOf(f); if (i >= 0) flights.splice(i, 1); return f; }
   function show(it: Item, x: number, y: number, z: number, yaw: number, tilt: number, belt = false): void {
     const f = flights.length ? flightOf(it.id) : null; if (f) goods.put(it, x, y, z, yaw, tilt, f.px, f.py, f.pz); else goods.put(it, x, y, z, yaw, tilt, NaN, 0, 0, belt);
   }
@@ -209,7 +211,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
   function updateFlights(dt: number): void {
     flyers.begin();
     for (let i = flights.length - 1; i >= 0; i--) {
-      const f = flights[i]!; if (f.wait > 0) { f.wait -= dt; continue; } f.t += dt; if (f.t > f.dur + (f.self ? 0 : 0.6)) { if (f.self) { fx.spawn('paper', f.px, f.py, f.pz, 5); fx.spawn('heart', f.px, f.py + 0.8, f.pz, 1); } flights.splice(i, 1); continue; }
+      const f = flights[i]!; if (f.wait > 0) { f.wait -= dt; continue; } f.t += dt; if (f.t > f.dur + (f.self ? 0 : 0.6)) { if (f.self) { fx.spawn('paper', f.px, f.py, f.pz, 5); fx.spawn('heart', f.px, f.py + 0.8, f.pz, 1); } flights.splice(i, 1); inAir.delete(f.item.id); continue; }
       const k = Math.min(1, f.t / f.dur); let x = f.ax, y = f.ay, z = f.az, sc = 1, yaw = 0, tilt = 0;
       if (f.tube) {
         const up = PIPE_Y - 1.4, L = Math.hypot(f.bx - f.ax, f.bz - f.az), tot = up * 2 + L, s = k * tot; sc = 0.42;
@@ -228,7 +230,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
     for (const b of batches.values()) b.clear(); for (const b of farBatches.values()) b.clear();
     for (const e of ents.values()) store.release(e.base, e.model.parts.length - 1); for (const e of dying) store.release(e.base, e.model.parts.length - 1);
     const im = interns.size ? internModel().parts.length - 1 : 0; for (const e of interns.values()) store.release(e.base, im);
-    ents.clear(); dying.length = 0; interns.clear(); pipes = []; flights.length = 0; goods.clear(); hlUid = null; lastTick = -1;
+    ents.clear(); dying.length = 0; interns.clear(); pipes = []; flights.length = 0; inAir.clear(); goods.clear(); hlUid = null; lastTick = -1;
     for (const m of sim.state.machines.values()) addMachine(m, false);
     beltsDirty = true; clearLater = true;
   }
@@ -302,7 +304,7 @@ export function createMachines(ctx: RenderCtx, sim: Sim): MachinesView {
       if (flights.length > 400) return; // an unlinked cannon fires into the waiting crowd
       const self = from === to, j = flights.length ? flights[flights.length - 1]! : null, wait = !tube && j && j.t < 0.001 ? j.wait + 0.07 : 0, bx = self ? FEEDER_FRONT.x + (fx.rand() - 0.5) * 22 : b.x + (fx.rand() - 0.5) * (tube ? 0 : 0.7), bz = self ? FEEDER_FRONT.z + 1 + fx.rand() * 3 : b.z;
       const L = Math.hypot(b.x - a.x, b.z - a.z), tx = !tube, dur = self ? 0.7 + Math.hypot(bx - a.x, bz - a.z) / 25 : 0.4 + L / 25; // same time as the sim
-      flights.push({ item, ax: a.x + (tx ? f.x * 1.4 : 0), ay: tx ? 2.6 : 1.4, az: a.z + (tx ? f.y * 1.4 : 0), bx, by: self ? 1.2 : Math.min(2.2, b.model.height), bz, t: 0, wait, dur, tube, self, px: a.x, py: 1.4, pz: a.z });
+      flights.push({ item, ax: a.x + (tx ? f.x * 1.4 : 0), ay: tx ? 2.6 : 1.4, az: a.z + (tx ? f.y * 1.4 : 0), bx, by: self ? 1.2 : Math.min(2.2, b.model.height), bz, t: 0, wait, dur, tube, self, px: a.x, py: 1.4, pz: a.z }); inAir.set(item.id, flights[flights.length - 1]!);
     }),
     sim.on('loaded', rebuild),
   ];
