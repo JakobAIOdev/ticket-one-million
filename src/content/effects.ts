@@ -26,11 +26,11 @@ export const STAT_BASE = {
   // forms
   /** People covered by a form of value 1. */
   peoplePerForm: 1,
-  laminateValue: 0.5, bindValue: 0.6, sealValue: 1, // each: value *= 1 + x
-  copyValue: 0.65, copyCount: 2, doublePrint: 0,
+  laminateValue: 0.4, bindValue: 0.5, sealValue: 0.75, // each: value *= 1 + x
+  copyValue: 0.75, copyCount: 2, doublePrint: 0,
   goldenChance: 0, goldenValue: 5,
   // counters
-  money: 1, tips: 0.5, counterBatch: 1, acceptUnstamped: 0, counterAdjacency: 0,
+  money: 1, tips: 0.3, counterBatch: 1, acceptUnstamped: 0, counterAdjacency: 0,
   // people
   flowBase: 3, flowMult: 1, politeFlow: 1, wildFlow: 1, crowdCap: 1, shovePull: 1, flowMood: 0,
   eventRate: 1, eventReward: 1, pigeonValue: 1.5, cannonQueue: 0,

@@ -68,7 +68,7 @@ function goodNumbers(s: SimState): boolean {
   if (!count(s.tick, 1e12) || !num(s.nextId, 1, 1e14) || !num(s.chapter, 1, 6) || !count(s.shift, 1000) || !count(s.permits, 1e6)) return false;
   if (!count(s.objectiveIndex) || !count(s.milestone) || !count(s.inspectorPermits) || !count(s.time)) return false;
   if (!num(s.money, -1, 1e30) || !count(s.remaining, TOTAL_PEOPLE) || !count(s.mood, 100) || !num(s.crowd, -1e30, 1e30) || !num(s.nextEvent, -1e12, 1e12)) return false;
-  if (!int(s.finaleTicks) || !count(s.finaleTicks) || !count(s.avgValue, 1e12)) return false;
+  if (!int(s.finaleTicks) || !count(s.finaleTicks) || !count(s.avgValue, 1e12) || !count(s.batch.people, 1e15) || !count(s.batch.money, 1e15)) return false;
   const { operated, servedBy, refined, events, ...plain } = s.tally;
   if (![s.stats, s.rates, s.buffs, operated, servedBy, refined, events, plain].every(counts)) return false;
   if (!(['laminated', 'bound', 'sealed'] as const).every((r) => count(refined[r]))) return false;

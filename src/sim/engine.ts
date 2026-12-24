@@ -52,7 +52,6 @@ export class Engine implements Sim {
   private sums = { supply: 0, demand: 0, flow: 0, mood: 0 };
   private dirty = true;
   private listeners = new Map<string, Set<(e: never) => void>>();
-  private batch = { people: 0, money: 0 };
   /** Speed factors of the current tick. */
   private now = { power: 1, cheer: 1, hurry: 1, lunch: 1 };
 
@@ -389,7 +388,7 @@ export class Engine implements Sim {
       if (def.category === 'print') {
         if (is27) this.setFinale('stamp27B');
         else {
-          if (mods.goldenChance > 0 && this.rand() < mods.goldenChance + (s.buffs.gold > 0 ? 0.1 : 0)) this.gild(it);
+          const luck = mods.goldenChance + (s.buffs.gold > 0 ? 0.1 : 0); if (luck > 0 && this.rand() < luck) this.gild(it);
           if (mods.doublePrint > 0 && this.rand() < mods.doublePrint) m.output.push(this.newItem('form', it.value, false));
         }
       } else if (def.category === 'stamp') it.value *= factor;
@@ -407,12 +406,12 @@ export class Engine implements Sim {
   }
   private gild(it: Item): void { it.golden = true; it.value *= this.mods.goldenValue; this.state.tally.golden++; }
 
-  private earn(money: number): void { const s = this.state; s.money += money; s.stats.earned += money; this.batch.money += money; }
+  private earn(money: number): void { const s = this.state; s.money += money; s.stats.earned += money; this.state.batch.money += money; }
   private serve(uid: number | null, by: string, people: number, golden: boolean): void {
     const s = this.state, b = s.buffs;
     let tips = this.mods.tips * (s.mood / 100); if (b.confetti > 0) tips += 0.25 * this.mods.confettiPower; if (b.bus > 0) tips += 0.5;
     const money = people * FEE[s.chapter - 1]! * this.mods.money * (1 + tips);
-    this.earn(money); s.stats.served += people; s.remaining = Math.max(0, s.remaining - people); this.batch.people += people;
+    this.earn(money); s.stats.served += people; s.remaining = Math.max(0, s.remaining - people); this.state.batch.people += people;
     s.tally.servedBy[by] = (s.tally.servedBy[by] ?? 0) + people;
     this.emit('served', { uid, people, money, golden });
     while (s.chapter < 6 && s.remaining <= CHAPTER_END[s.chapter - 1]!) { s.chapter++; s.permits++; this.dirty = true; this.emit('chapter', { chapter: s.chapter }); }
@@ -423,7 +422,7 @@ export class Engine implements Sim {
   /** Always advances one SIM_DT; a variable step would break lockstep. */
   tick(_dt?: number): void {
     const s = this.state, mods = this.mods, now = this.now;
-    s.tick++; s.time = s.tick * DT; this.batch.people = 0; this.batch.money = 0;
+    s.tick++; s.time = s.tick * DT;
     if (this.dirty) this.aggregate();
     for (const k in s.buffs) { const id = k as keyof typeof s.buffs; if (s.buffs[id] > 0) s.buffs[id] = Math.max(0, s.buffs[id] - DT); }
     const demand = this.sums.demand;
@@ -447,7 +446,8 @@ export class Engine implements Sim {
     for (let i = 0; i < s.interns.length; i++) this.stepIntern(s.interns[i]!, s.jobs[i]!, pace);
 
     const r = s.rates, k = DT / 4;
-    r.peoplePerSec += (this.batch.people / DT - r.peoplePerSec) * k; r.moneyPerSec += (this.batch.money / DT - r.moneyPerSec) * k;
+    r.peoplePerSec += (this.state.batch.people / DT - r.peoplePerSec) * k; r.moneyPerSec += (this.state.batch.money / DT - r.moneyPerSec) * k;
+    s.batch.people = 0; s.batch.money = 0;
     r.powerSupply = this.sums.supply; r.powerDemand = demand; r.flowSupply = flow; r.flowDemand += (need - r.flowDemand) * k;
     this.stepEvents();
     if (s.tick % 10 === 0) { this.stepObjective(); this.stepMilestones(); }

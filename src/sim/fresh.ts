@@ -28,7 +28,7 @@ export function freshState(seed: number, shift = 0): SimState {
       refined: { laminated: 0, bound: 0, sealed: 0 }, copies: 0, golden: 0, events: {}, eventsWon: 0,
       hauled: 0, cannonShots: 0, tubeSends: 0, combo: 0, bestCombo: 0, dropped: 0, consumed: 0, created: 0,
     },
-    form27: null, finaleTicks: 0, avgValue: 1,
+    form27: null, finaleTicks: 0, avgValue: 1, batch: { people: 0, money: 0 },
   };
   for (const [def, x, y] of STARTER) { const uid = s.nextId++; s.machines.set(uid, newMachine(uid, def, x, y, 0)); s.extra.set(uid, newExtra(0)); }
   return s;

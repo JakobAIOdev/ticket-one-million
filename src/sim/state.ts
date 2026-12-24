@@ -54,6 +54,8 @@ export interface SimState extends GameState {
   form27: number | null;
   /** Ticks spent in the current finale phase. */
   finaleTicks: number;
+  /** Served and earned since the last rate update; commands between ticks count too. */
+  batch: { people: number; money: number };
   /** Smoothed value of the forms reaching counters. */
   avgValue: number;
 }

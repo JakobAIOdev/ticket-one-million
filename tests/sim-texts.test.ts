@@ -59,3 +59,12 @@ test('the fixed finale lines are in place', () => {
   expect(en['finale.need27B.0']).toContain('You are missing Form 27B.');
   expect(en['finale.ending.6']).toBe('Next, please.');
 });
+
+test('upgrade texts quote the real numbers', () => {
+  const plain = new Set(['autoBin', 'autoPress', 'autoDesk', 'metronome', 'selfRepair', 'crashCourse', 'emergencyPower', 'salvage', 'thirdCopy', 'comfyQueue', 'partyBudget', 'inkPassion']); // say it in words
+  for (const u of UPGRADES) for (const [stat, op, amount] of plain.has(u.id) ? [] : u.effects) {
+    const percent = op === 'mul' || ['throwMult', 'doublePrint', 'goldenChance', 'laminateValue', 'bindValue', 'sealValue', 'copyValue', 'acceptUnstamped', 'tips', 'counterAdjacency', 'flowMood', 'cannonQueue', 'catMult', 'moodPower'].includes(stat);
+    const n = percent ? `${Math.round(Math.abs(op === 'mul' ? amount - 1 : amount) * 100)}%` : `${amount}`;
+    expect(en[`upgrade.${u.id}.desc`], `${u.id} should mention ${n}`).toContain(n);
+  }
+});

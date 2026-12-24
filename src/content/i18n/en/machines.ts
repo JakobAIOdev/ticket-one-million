@@ -17,10 +17,10 @@ const rows: Record<MachineId, [string, string, string]> = {
   stampHammer: ['Stamp Hammer', 'Approves forms so firmly that the desk below is approved as well.', 'Stamps forms quickly. Needs power.'],
   stampCarousel: ['Stamp Carousel', 'The stamps go round in a circle, like most decisions here, but these arrive.', 'Stamps forms extremely quickly. Needs a lot of power.'],
 
-  laminator: ['Laminator', 'Seals stamped forms in plastic, so that they outlive the matter at hand.', 'Raises the value of stamped forms by 50%, once per form. Needs power.'],
-  binder: ['Binder', 'Gives a single page the spine it always wanted.', 'Raises the value of stamped forms by 60%, once per form. Needs power.'],
-  goldSealer: ['Gold Sealer', 'Adds a gold seal, after which nobody dares to read the rest.', 'Raises the value of stamped forms by 100%, once per form. Needs power.'],
-  copier: ['Copier', 'Makes two forms out of one, and both insist on being the original.', 'Turns 1 unstamped form into 2, each worth 65% of the original. Needs power.'],
+  laminator: ['Laminator', 'Seals stamped forms in plastic, so that they outlive the matter at hand.', 'Raises the value of stamped forms by 40%, once per form. Needs power.'],
+  binder: ['Binder', 'Gives a single page the spine it always wanted.', 'Raises the value of stamped forms by 50%, once per form. Needs power.'],
+  goldSealer: ['Gold Sealer', 'Adds a gold seal, after which nobody dares to read the rest.', 'Raises the value of stamped forms by 75%, once per form. Needs power.'],
+  copier: ['Copier', 'Makes two forms out of one, and both insist on being the original.', 'Turns 1 unstamped form into 2, each worth 75% of the original. Needs power.'],
 
   belt: ['Conveyor Belt', 'Moves paper from A to B without holding a meeting about it.', 'Carries goods in the direction of the arrow. Can be loaded from behind and from the sides.'],
   fastBelt: ['Express Belt', 'The same belt, except that this one has somewhere to be.', 'Works like a conveyor belt, only faster.'],
