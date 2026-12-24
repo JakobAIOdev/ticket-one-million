@@ -1,0 +1,98 @@
+import type { UpgradeBranch, UpgradeDef } from '@/shared/types';
+import type { Effect, KnownIcon } from './effects';
+
+/** Effects are per level. Texts (upgrade.<id>.desc) quote these numbers, so change both together. */
+export interface UpgradeData extends UpgradeDef { effects: readonly Effect[] }
+type Row = [id: string, tier: number, chapter: number, maxLevel: number, cost: number, growth: number, icon: KnownIcon, requires: string[], effects: Effect[]];
+const branch = (b: UpgradeBranch, rows: Row[]): UpgradeData[] => rows.map(([id, tier, chapter, maxLevel, baseCost, costGrowth, icon, requires, effects]) =>
+  ({ id, branch: b, tier, chapter, maxLevel, baseCost, costGrowth, icon, requires, effects }));
+
+export const UPGRADES: readonly UpgradeData[] = [
+  ...branch('hands', [
+    ['pockets', 1, 1, 5, 12, 2.4, 'pocket', [], [['carryMax', 'add', 2]]],
+    ['sneakers', 1, 1, 4, 15, 3, 'shoe', [], [['walkSpeed', 'mul', 1.1]]],
+    ['wristwork', 1, 1, 4, 20, 3, 'stamp', [], [['stampSpeed', 'mul', 1.25]]],
+    ['doubleStamp', 2, 1, 3, 45, 5, 'hand', ['wristwork'], [['handBatch', 'add', 1]]],
+    ['calmHand', 2, 1, 3, 40, 4, 'target', ['wristwork'], [['perfectWindow', 'mul', 1.25]]],
+    ['inkPassion', 3, 1, 4, 60, 4, 'star', ['calmHand'], [['perfectBonus', 'add', 0.25]]],
+    ['paperPlanes', 2, 1, 3, 50, 5, 'plane', ['pockets'], [['throwPower', 'mul', 1.25], ['throwMult', 'add', 0.5]]],
+    ['longArms', 2, 2, 2, 250, 5, 'hand', ['sneakers'], [['reach', 'mul', 1.25]]],
+    ['springHeels', 2, 2, 2, 300, 4, 'spring', ['sneakers'], [['jump', 'mul', 1.25]]],
+    ['rumour', 3, 2, 2, 600, 6, 'megaphone', ['paperPlanes'], [['throwPull', 'add', 6]]],
+    ['officeHero', 4, 3, 4, 4000, 5, 'muscle', ['inkPassion'], [['handValue', 'mul', 2]]],
+    ['handTruck', 4, 3, 2, 5000, 8, 'backpack', ['pockets'], [['carryMax', 'add', 10]]],
+    ['metronome', 5, 4, 1, 60000, 1, 'metronome', ['officeHero'], [['perfectBoost', 'add', 1]]],
+  ]),
+  ...branch('machines', [
+    ['autoBin', 1, 1, 1, 60, 1, 'bin', [], [['autoBin', 'add', 1]]],
+    ['autoPress', 2, 1, 1, 90, 1, 'press', ['autoBin'], [['autoPress', 'add', 1]]],
+    ['autoDesk', 3, 2, 1, 250, 1, 'stamp', ['autoPress'], [['autoDesk', 'add', 1]]],
+    ['oiling', 2, 2, 5, 400, 5, 'oil', ['autoBin'], [['speedAll', 'mul', 1.1]]],
+    ['paperFlow', 2, 2, 4, 300, 6, 'paper', [], [['speedPaper', 'mul', 1.25]]],
+    ['printFlow', 2, 2, 4, 350, 6, 'print', [], [['speedPrint', 'mul', 1.25]]],
+    ['stampFlow', 2, 2, 4, 400, 6, 'stamp', [], [['speedStamp', 'mul', 1.25]]],
+    ['beltGrease', 3, 2, 3, 500, 7, 'belt', [], [['beltSpeed', 'mul', 1.25]]],
+    ['bigTrays', 3, 2, 3, 350, 6, 'tray', [], [['buffer', 'mul', 1.5]]],
+    ['ledBulbs', 3, 2, 4, 600, 6, 'bulb', ['oiling'], [['powerUse', 'mul', 0.88]]],
+    ['turbine', 4, 3, 4, 3000, 6, 'windmill', ['ledBulbs'], [['powerMult', 'mul', 1.25]]],
+    ['emergencyPower', 4, 3, 1, 5000, 1, 'bolt', ['ledBulbs'], [['powerFloor', 'add', 0.4]]],
+    ['refineFlow', 4, 3, 3, 6000, 6, 'laminate', ['printFlow'], [['speedRefine', 'mul', 1.25]]],
+    ['bulkDiscount', 4, 3, 4, 5000, 5, 'tag', ['bigTrays'], [['costMult', 'mul', 0.95]]],
+    ['salvage', 5, 3, 1, 4000, 1, 'recycle', ['bulkDiscount'], [['refund', 'add', 0.25]]],
+    ['serviceContract', 5, 4, 3, 40000, 5, 'wrench', ['bulkDiscount'], [['levelCostMult', 'mul', 0.9]]],
+    ['tubeNetwork', 5, 4, 3, 30000, 5, 'tube', ['beltGrease'], [['tubeSpeed', 'mul', 1.5]]],
+    ['selfRepair', 5, 4, 1, 50000, 1, 'wrench', ['emergencyPower'], [['selfRepair', 'add', 1]]],
+    ['overclock', 6, 5, 1, 600000, 1, 'gauge', ['turbine'], [['speedAll', 'mul', 1.35], ['powerUse', 'mul', 1.5]]],
+  ]),
+  ...branch('forms', [
+    ['smallPrint', 1, 1, 5, 25, 3.2, 'form', [], [['peoplePerForm', 'mul', 1.25]]],
+    ['familyForm', 2, 2, 2, 700, 5, 'family', ['smallPrint'], [['peoplePerForm', 'mul', 1.5]]],
+    ['groupForm', 3, 3, 3, 6000, 4, 'crowd', ['familyForm'], [['peoplePerForm', 'mul', 1.4]]],
+    ['doublePrint', 3, 3, 3, 5000, 5, 'dice', ['familyForm'], [['doublePrint', 'add', 0.1]]],
+    ['goldRush', 3, 3, 4, 4000, 5, 'gold', ['familyForm'], [['goldenChance', 'add', 0.01]]],
+    ['thickFoil', 4, 3, 3, 8000, 5, 'laminate', ['groupForm'], [['laminateValue', 'add', 0.15]]],
+    ['massForm', 4, 4, 3, 60000, 4, 'crowd', ['groupForm'], [['peoplePerForm', 'mul', 1.4]]],
+    ['goldPolish', 4, 4, 3, 40000, 5, 'gold', ['goldRush'], [['goldenValue', 'add', 3]]],
+    ['threadBinding', 5, 4, 3, 60000, 5, 'book', ['thickFoil'], [['bindValue', 'add', 0.15]]],
+    ['tonerMagic', 5, 4, 3, 50000, 5, 'copy', ['doublePrint'], [['copyValue', 'add', 0.07]]],
+    ['stateForm', 5, 5, 3, 700000, 3, 'globe', ['massForm'], [['peoplePerForm', 'mul', 1.4]]],
+    ['realGold', 6, 5, 3, 800000, 3, 'seal', ['threadBinding'], [['sealValue', 'add', 0.25]]],
+    ['thirdCopy', 6, 5, 1, 1500000, 1, 'copy', ['tonerMagic'], [['copyCount', 'add', 1]]],
+  ]),
+  ...branch('counters', [
+    ['fees', 1, 1, 5, 30, 3.2, 'coin', [], [['money', 'mul', 1.25]]],
+    ['friendlyFace', 1, 1, 4, 35, 5, 'smile', [], [['speedCounter', 'mul', 1.25]]],
+    ['tipJar', 2, 2, 3, 400, 6, 'jar', ['friendlyFace'], [['tips', 'add', 0.25]]],
+    ['openDoors', 3, 3, 1, 9000, 1, 'door', ['tipJar'], [['acceptUnstamped', 'add', 0.35]]],
+    ['expressFee', 3, 3, 4, 5000, 4, 'coin', ['fees'], [['money', 'mul', 1.3]]],
+    ['counterCluster', 4, 4, 2, 50000, 6, 'window', ['openDoors'], [['counterAdjacency', 'add', 0.1]]],
+    ['multiWindow', 4, 4, 2, 80000, 8, 'window', ['tipJar'], [['counterBatch', 'add', 1]]],
+    ['luxuryTax', 5, 5, 4, 600000, 3, 'coin', ['expressFee'], [['money', 'mul', 1.3]]],
+  ]),
+  ...branch('people', [
+    ['elbow', 1, 1, 3, 25, 5, 'elbow', [], [['shovePull', 'add', 4]]],
+    ['loudspeaker', 1, 2, 5, 200, 3.5, 'megaphone', [], [['flowBase', 'add', 3]]],
+    ['signage', 2, 2, 4, 500, 6, 'sign', ['loudspeaker'], [['flowMult', 'mul', 1.2]]],
+    ['comfyQueue', 2, 2, 3, 350, 6, 'chair', ['loudspeaker'], [['crowdCap', 'mul', 2]]],
+    ['suggestionBox', 2, 2, 3, 500, 6, 'gift', ['elbow'], [['eventReward', 'mul', 1.5]]],
+    ['oddMagnet', 3, 3, 3, 3000, 5, 'magnet', ['suggestionBox'], [['eventRate', 'mul', 1.25]]],
+    ['goodVibes', 3, 3, 1, 8000, 1, 'heart', ['signage'], [['flowMood', 'add', 0.5]]],
+    ['greasedSlide', 4, 4, 3, 40000, 5, 'slide', ['signage'], [['flowMult', 'mul', 1.25]]],
+    ['pigeonSchool', 4, 4, 3, 40000, 5, 'pigeon', ['oddMagnet'], [['pigeonValue', 'mul', 1.5]]],
+    ['directMail', 5, 4, 1, 90000, 1, 'cannon', ['greasedSlide'], [['cannonQueue', 'add', 0.75]]],
+    ['safetyNet', 6, 5, 3, 600000, 3, 'net', ['greasedSlide'], [['flowMult', 'mul', 1.3]]],
+  ]),
+  ...branch('staff', [
+    ['goodCoffee', 1, 2, 4, 250, 5, 'cup', [], [['moodBase', 'add', 5]]],
+    ['partyBudget', 2, 2, 2, 500, 6, 'confetti', ['goodCoffee'], [['confettiPower', 'mul', 2]]],
+    ['internShoes', 2, 3, 4, 2000, 5, 'shoe', [], [['internSpeed', 'mul', 1.25]]],
+    ['internBackpack', 2, 3, 4, 2500, 5, 'backpack', [], [['internCarry', 'add', 2]]],
+    ['bunkBeds', 3, 3, 3, 6000, 6, 'bed', ['internBackpack'], [['internCount', 'add', 1]]],
+    ['crashCourse', 3, 3, 1, 7000, 1, 'intern', ['internShoes'], [['internManual', 'add', 1]]],
+    ['catTreats', 3, 3, 2, 4000, 6, 'cat', ['goodCoffee'], [['catMult', 'add', 0.5]]],
+    ['gongPractice', 3, 3, 3, 5000, 5, 'gong', ['partyBudget'], [['gongTime', 'add', 10]]],
+    ['tableFootball', 4, 3, 1, 12000, 1, 'football', ['goodCoffee'], [['moodFloor', 'add', 45]]],
+    ['overtimePizza', 5, 4, 2, 60000, 6, 'pizza', ['tableFootball'], [['moodPower', 'add', 0.5]]],
+  ]),
+];
+export const UPGRADE_BY_ID: ReadonlyMap<string, UpgradeData> = new Map(UPGRADES.map((u) => [u.id, u]));
