@@ -15,6 +15,8 @@ const TABS = [{ id: 'host', icon: 'house', color: '#e3b9a0' }, { id: 'join', ico
 type Tab = (typeof TABS)[number]['id'];
 export const coopTab = signal<Tab>('host');
 const store = () => localStorage;
+/** Played from a website: its relay is always running, and visitors have no game folder. */
+const hosted = () => location.protocol === 'https:';
 const standardUrl = () => defaultUrl(location.protocol === 'https:' ? location.host : location.hostname, location.protocol === 'https:');
 /** Room code as typed, kept for this tab so that neither "try again" nor a reload loses it. */
 const ROOM_KEY = 'ticket.room';
@@ -80,7 +82,7 @@ function Form(p: { tab: Tab; prefs: CoopPrefs; patch: (p: Partial<CoopPrefs>) =>
       {!host && <Field label={t('ui.scr.coop.room')}><input class={cx('k-input', 'code', p.bad === 'room' && 'bad')} maxLength={12} autocomplete="off" autocapitalize="characters" spellcheck={false} value={roomInput.value} placeholder={t('ui.scr.coop.roomPlaceholder')} aria-invalid={p.bad === 'room' ? 'true' : undefined} onInput={(e) => { roomInput.value = e.currentTarget.value.toUpperCase(); p.clear(); }} onKeyDown={enter} /></Field>}
       {p.bad && <p class="s-err" role="alert"><Icon id="warn" />{p.bad === 'url' ? t('ui.scr.coop.badUrl', { example: standardUrl() }) : t('ui.scr.coop.badRoom')}</p>}
       <Btn tone="blue" size="lg" onClick={p.onGo}>{t(host ? 'ui.scr.coop.hostGo' : 'ui.scr.coop.joinGo')}</Btn>
-      {host && <p class="relay">{t('ui.scr.coop.relay')} <code>npm run relay</code></p>}
+      {host && !hosted() && <p class="relay">{t('ui.scr.coop.relay')} <code>npm run relay</code></p>}
     </div>
   </div>;
 }
@@ -93,7 +95,7 @@ function Problem(p: { error: string; url: string; onRetry: () => void; onEdit: (
   const wrongCode = p.error === 'roomNotFound' || p.error === 'hostLeft';
   return <div class="s-coop-mid"><Stamp slam size={1.9} tilt={-5}>{t(`ui.scr.coop.err.${p.error}`)}</Stamp>
     <p class="next" role="alert">{t(`ui.scr.coop.err.${p.error}.next`)}</p>
-    {p.error === 'unreachable' && <div class="cmd"><code data-clip>{p.url}</code><code>npm run relay</code></div>}
+    {p.error === 'unreachable' && <div class="cmd"><code data-clip>{p.url}</code>{!hosted() && <code>npm run relay</code>}</div>}
     <div class="acts"><Btn tone={wrongCode ? 'blue' : undefined} autofocus={wrongCode} onClick={p.onEdit}>{t('ui.scr.coop.edit')}</Btn><Btn tone={wrongCode ? undefined : 'blue'} autofocus={!wrongCode} onClick={p.onRetry}>{t('ui.scr.coop.retry')}</Btn></div></div>;
 }
 

@@ -118,6 +118,12 @@ function start(): void {
   }
 }
 
+if (matchMedia('(hover: none) and (pointer: coarse)').matches) {
+  const n = document.createElement('p');
+  n.textContent = 'Ticket 1,000,000 needs a computer with mouse and keyboard. Please come back at a desk.';
+  n.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:10;margin:0;padding:14px 18px;font:600 16px/1.4 system-ui;color:#2b2a33;background:#f5c02c;border-radius:8px;text-align:center;pointer-events:none';
+  document.body.append(n);
+}
 try { start(); } catch (e) {
   console.error(e);
   const p = document.createElement('p');
