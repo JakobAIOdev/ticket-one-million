@@ -1,5 +1,6 @@
 /** Pages of the binder. The shell (tabs, close, scrim) lives in ../binder.tsx. */
-export function BuildPage() { return <div />; }
-export function ResearchPage() { return <div />; }
-export function PermitsPage() { return <div />; }
-export function JournalPage() { return <div />; }
+import './menus.css';
+export { BuildPage } from './build';
+export { ResearchPage, openBranch } from './research';
+export { PermitsPage } from './permits';
+export { JournalPage, openJournalAt } from './journal';

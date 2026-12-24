@@ -1,2 +1,91 @@
 import type { Dict } from '@/shared/i18n';
-export const en: Dict = {};
+
+const under = (p: string, rows: Record<string, string>): Dict => Object.fromEntries(Object.entries(rows).map(([k, v]) => [`ui.menu.${p}${k}`, v]));
+
+export const en: Dict = {
+  ...under('', { wallet: 'Money in the shared cash box', permitsLeft: 'Permits to spend', new: 'New', chapter: 'From chapter {n}', done: 'Done', approved: 'Approved' }),
+  ...under('build.', {
+    title: 'Build', sub: 'Pick a card, then place it outside.', all: 'Everything', search: 'Search the card index', clear: 'Clear search', newMark: 'Something new in here',
+    owned: '{n} in use', none: 'None in use', hand: 'By hand', rate: '{n}/s', size: '{w} x {h}',
+    later: 'And {n} more, filed under "later".', laterOne: 'And one more, filed under "later".', lockedHit: '{n} more match, but are not approved yet.', lockedHitOne: 'One more matches, but is not approved yet.',
+    emptyCat: 'Nothing here yet', emptyCatText: 'This divider is ahead of its time. The first card arrives in chapter {n}.',
+    noHit: 'No card for "{q}"', noHitText: 'We looked behind the cabinet as well. Try what it does, for example "stamp" or "power".',
+    teaser: 'Contents still under review.', missing: '{n} short', wait: 'About {t} at the current income', affordable: 'Paid from the shared cash box',
+    speed: 'Speed', speedV: '{n} per second', takes: 'Takes', makes: 'Makes', power: 'Power', powerUse: 'uses {n}', powerMake: 'supplies {n}', flow: 'Footfall', flowV: '{n} people per second', mood: 'Mood',
+    holds: 'Holds', holdsV: '{n} pieces', room: 'Room', roomV: '{w} x {h} cells', use: 'In use', powerWarn: 'Your power will not cover this: {have} supplied, {need} needed.',
+    in: 'In', out: 'Out', people: 'People', keys: 'Move', keysBuild: 'Build', keysPick: 'First nine', keysSearch: 'Search', place: 'Build',
+  }),
+  ...under('research.', {
+    title: 'Research', sub: 'Every folder makes the whole office better, permanently.', progress: '{a} of {b}', ready: '{n} affordable now', allDone: 'Complete',
+    nothing: 'nothing', now: 'Now', next: 'Next level', once: 'Once and for all: one level, then it stays.', level: 'Level {a} of {b}',
+    needs: 'Needs {name}', sBuy: 'Click the card to approve it.', sMoney: '{n} short. About {t} at the current income.', sMoneyNever: '{n} short.', sNeeds: 'First research "{name}".', sChapter: 'The cabinet releases this folder in chapter {n}.', sDone: 'Nothing left to improve. Someone will try anyway.',
+    pick: 'Point at a card to read its folder.', tier: 'Drawer level {n}',
+  }),
+  ...under('permits.', {
+    title: 'Permits', sub: 'Special permissions, valid for good.', have: '{n} permits to spend', haveOne: '1 permit to spend', pairs: 'Either, or', pairsText: 'One box per form. The other one is ruled out for good.', free: 'No strings attached', freeText: 'These rule nothing out.',
+    or: 'or', apply: 'Apply', cost: 'Costs {n}', short: '{n} permits short', shortOne: '1 permit short', needs: 'Needs {name}', out: 'Ruled out', loses: 'Rules out {name}',
+    nextAt: 'Next permit at {n} people served', nextLast: 'All milestones reached. The inspector may still bring one along.', nextNow: '{a} of {b}',
+    askTitle: 'Tick this box?', askText: '"{name}" costs {n} of your {have} permits. The choice is final: "{other}" is then ruled out for good.', askYes: 'Tick it', askNo: 'Not yet',
+    askFreeTitle: 'Apply for this?', askFreeText: '"{name}" costs {n} of your {have} permits. It stays valid for good and rules nothing out.',
+  }),
+  ...under('pair.', {
+    handicraft: 'Who does the work?', politeness: 'How do people arrive?', nightShift: 'What are the opening hours?', quality: 'What leaves the printer?', greenPower: 'What does the power smell of?', cheapBulk: 'How do we shop?', other: 'One of the two',
+  }),
+  ...under('journal.', { title: 'Office journal', overview: 'Overview', bottleneck: 'Bottleneck', awards: 'Achievements' }),
+  ...under('over.', {
+    waiting: 'people are still ahead of you', chapter: 'Chapter {n}: {name}', eta: 'At this pace the queue is empty in {t}.', etaNever: 'At this pace: never. Somebody has to hand in a form.', etaDone: 'The queue is empty. Somebody should check that.',
+    spark: 'People per second, last few minutes', sparkWait: 'Still taking notes. The curve appears in a moment.', peak: 'Peak {n}/s', nowV: '{n}/s now',
+    rates: 'Right now', people: 'People served', money: 'Groschen earned', perSec: '{n} per second', perMin: '{n} per minute', power: 'Power', powerV: '{have} supplied, {need} needed', flow: 'Footfall', flowV: '{have} arriving, {need} wanted', mood: 'Mood', moodV: '{n} of 100',
+    moodHigh: 'Suspiciously cheerful', moodOk: 'Normal for a weekday', moodLow: 'Please bring coffee', short: 'Too little', enough: 'Covered', unused: 'Not needed yet',
+    file: 'On file', time: 'Time in office', served: 'People served', earned: 'Groschen earned', stamped: 'Stamped by hand', perfect: 'of those, perfect', thrown: 'Forms thrown', shoved: 'People shoved', built: 'Machines built', standing: 'Machines standing', interns: 'Interns', shift: 'Shift', research: 'Research levels', permits: 'Permits granted',
+  }),
+  ...under('neck.', {
+    memo: 'Finding', limit: 'Output of the whole chain: about {n}/s.', limitNone: 'The chain does not run on its own yet.', also: 'Also noted', do: 'Recommended', place: 'Build {name}', toResearch: 'Open research', stages: 'What each step can manage', stagesNote: 'Forms per second',
+    lost: 'of {n}/s possible', alsoNone: 'Nothing else to report. The file stays open, as a matter of principle.', hand: 'by hand', handUpTo: 'by hand, up to {n}/s', machines: '{n} machines', machinesOne: '1 machine', noMachines: 'nothing built', limitMark: 'slowest', supply: 'What everything shares', perSecPeople: '{have} arriving, {need} wanted', powerV: '{have} supplied, {need} needed', noDemand: 'not needed yet',
+    unit: '{n}/s',
+  }),
+  ...under('stage.', { paper: 'Paper', print: 'Printing', stamp: 'Stamping', counter: 'Counters' }),
+  ...under('find.', {
+    'empty.t': 'Nothing here yet', 'empty.d': 'There is no office to analyse. Paper comes first, then print it, stamp it and hand it in.',
+    'missing.paper.t': 'There is no paper', 'missing.paper.d': 'Everything starts with a sheet of paper, and nothing here makes any.',
+    'missing.print.t': 'Nobody prints forms', 'missing.print.d': 'There is paper, but nothing that turns it into forms.',
+    'missing.stamp.t': 'Nobody stamps', 'missing.stamp.d': 'Forms are printed, but without a stamp no counter will take them.',
+    'missing.counter.t': 'There is no counter', 'missing.counter.d': 'Forms are being stamped, but there is nowhere to hand them in.',
+    'jam.t': 'Paper jam', 'jam.d': '{n} machines are jammed and standing still.', 'jam.d1': 'One machine is jammed and standing still.',
+    'link.paper.t': 'Paper does not get to the printers', 'link.print.t': 'Forms do not get to the stamps', 'link.stamp.t': 'Stamped forms do not get to the counters',
+    'link.d': 'One side is full, the other side is waiting. The way between them is missing or too slow.',
+    'allHand.t': 'Everything here runs on your hands', 'allHand.d': 'That is honest work, but it stops whenever you do.', 'allHand.d1': 'That is honest work, but it stops whenever you do. Right now {n} pieces wait at the step "{stage}".',
+    'hand.paper.t': 'Nobody fetches paper', 'hand.print.t': 'Nobody pulls the press', 'hand.stamp.t': 'Nobody stamps',
+    'hand.d': 'This step only runs while you work it, at about {have}/s. The rest of the office could do {need}/s.', 'hand.d1': 'This step only runs while you work it. {n} pieces are waiting there; the rest of the office could do {need}/s.',
+    'power.t': 'Too little power', 'power.d': 'Your machines need {need}, your power sources supply {have}. Everything with a plug runs at {pct}% speed.',
+    'flow.t': 'Too few people step up', 'flow.d': 'Your counters could serve {need} people per second, but only {have} reach them.',
+    'stage.paper.t': 'Paper is missing', 'stage.paper.d': 'Your paper machines make {have} of the {need} sheets per second that the other steps could use.',
+    'stage.print.t': 'Forms are missing', 'stage.print.d': 'Your printers make {have} of the {need} forms per second that the other steps could handle.',
+    'stage.stamp.t': 'Stamps are missing', 'stage.stamp.d': 'Your stamps manage {have} of the {need} forms per second that the other steps could handle.',
+    'stage.counter.t': 'Counters are missing', 'stage.counter.d': 'Your counters take {have} of the {need} forms per second that the other steps deliver.',
+    'fine.t': 'No objections', 'fine.d': 'All steps keep pace with each other. This is so unusual that it was checked twice.',
+  }),
+  ...under('do.', {
+    build: 'Build {n} x {name}. Each one adds about {each}/s.', build1: 'Build one {name}. It adds about {each}/s.', buildSupply: 'Build {n} x {name}. Each one supplies {each}.', buildSupply1: 'Build one {name}. It supplies {each}.', power: 'They need {n} more power than you have to spare.', power1: 'It needs {n} more power than you have to spare.',
+    first: 'Build this next: {name}.', auto: 'Build one {name}. It works on its own.', grow: 'To grow evenly, start here: one {name} adds about {each}/s.',
+    research: 'Research "{name}", so that this runs on its own.', fix: 'Look for the warning sign above the machine and fix it by hand.', link: 'Check the belts between the two steps: direction, gaps, and whether one belt is enough. Interns also help.',
+    work: 'Work it by hand, or build one that works on its own.', expand: 'Raise the level of the machines you have.',
+  }),
+  ...under('note.', {
+    jam: 'Jammed machines: {n}', link: 'Goods get stuck after the step "{stage}"', power: 'Power: {have} of {need}', flow: 'Footfall: {have} of {need}', stage: 'The step "{stage}" is the slowest', hand: 'The step "{stage}" needs hands', allHand: 'Nothing runs on its own yet', missing: 'No machine for the step "{stage}"',
+  }),
+  ...under('award.', { count: '{a} of {b} on the wall', bonus: 'Each one brings a small bonus.', secret: 'Classified', secretText: 'Known to the Office. Not to you.', none: 'The wall is still empty. The nails are already in.' }),
+  ...under('time.', { s: '{n} s', m: '{n} min', hm: '{h} h {m} min', d: '{n} days', y: '{n} years', long: 'longer than the building will stand' }),
+  ...under('stat.', {
+    carryMax: 'carrying capacity', walkSpeed: 'walking speed', jump: 'jump strength', reach: 'reach', throwPower: 'throwing strength', stampSpeed: 'stamping speed by hand', perfectWindow: 'time for a perfect stamp',
+    handBatch: 'items per manual action', perfectBonus: 'value of perfect stamps', handValue: 'value of hand-stamped forms', throwMult: 'people per thrown form', throwPull: 'people running to the counters per throw', perfectBoost: 'Perfect stamps speed up all machines',
+    speedAll: 'speed of all machines', speedPaper: 'paper speed', speedPrint: 'printing speed', speedStamp: 'machine stamping speed', speedRefine: 'finishing speed', speedCounter: 'counter speed', beltSpeed: 'belt speed', tubeSpeed: 'tube mail speed', buffer: 'stock per machine',
+    autoBin: 'Waste paper bins work on their own', autoPress: 'Hand presses work on their own', autoDesk: 'Stamp desks work on their own',
+    powerUse: 'power use', powerMult: 'power from all sources', windMult: 'power from windmills', furnaceMult: 'power from file furnaces', powerFloor: 'minimum speed in a shortage', costMult: 'building costs', levelCostMult: 'cost of machine levels', refund: 'refund on demolition', selfRepair: 'Jams clear themselves',
+    peoplePerForm: 'people per form', laminateValue: 'value from laminating', bindValue: 'value from binding', sealValue: 'value from gold seals', copyValue: 'value kept by copies', copyCount: 'forms per copying run', doublePrint: 'chance to print double', goldenChance: 'chance of a golden form', goldenValue: 'value factor of golden forms',
+    money: 'Groschen from everyone served', tips: 'highest possible tips', counterBatch: 'forms per counter at a time', acceptUnstamped: 'value of unstamped forms at counters', counterAdjacency: 'counter speed per neighbouring counter',
+    flowBase: 'footfall', flowMult: 'footfall', politeFlow: 'footfall from ropes and walkways', wildFlow: 'footfall from slides, trampolines and people cannons', crowdCap: 'room in front of the counters', shovePull: 'people per shove', flowMood: 'footfall at best mood',
+    eventRate: 'chance of events', eventReward: 'event rewards', pigeonValue: 'people per pigeon form', cannonQueue: 'value of forms fired at the queue', moodBase: 'mood', moodFloor: 'lowest possible mood', moodPower: 'effect of the mood', catMult: 'mood from office cats',
+    internSpeed: 'intern speed', internCarry: 'items per intern', internCount: 'interns per intern office', internManual: 'Interns work manual machines', gongTime: 'seconds of gong', confettiPower: 'confetti effect',
+  }),
+};
