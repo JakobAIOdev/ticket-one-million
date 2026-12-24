@@ -9,11 +9,11 @@ export const upgrades = table('upgrade', ['name', 'desc'], {
   doubleStamp: ['Ambidextrous Filing', 'Handles +1 item per manual action per level.'],
   calmHand: ['Calm Hand', 'The window for a perfect stamp is 25% wider per level.'],
   inkPassion: ['A Passion for Ink', 'Perfect stamps multiply value by a further +0.25 per level, starting from x1.5.'],
-  paperPlanes: ['Paper Plane Course', 'Per level: throw 25% harder, and thrown forms cover +50% more people.'],
+  paperPlanes: ['Paper Plane Course', 'Per level: throw 25% harder, and thrown forms cover 25% more people.'],
   longArms: ['Long Arms', '+25% reach per level. Shirts become a question of taste.'],
   springHeels: ['Spring Heels', '+25% jump strength per level. No form requires this.'],
   rumour: ['Start a Rumour', 'Each thrown form sends +6 people running to the counters per level.'],
-  officeHero: ['Hero of the Office', 'Hand-stamped forms are worth 50% more per level.'],
+  officeHero: ['Hero of the Office', 'Hand-stamped forms are worth 20% more per level.'],
   handTruck: ['Hand Truck', '+10 carrying capacity per level. Squeaks on the left.'],
   metronome: ['Metronome', 'Every perfect stamp speeds up all machines for a moment.'],
   // machines
@@ -85,7 +85,7 @@ export const upgrades = table('upgrade', ['name', 'desc'], {
 });
 
 export const permits = table('permit', ['name', 'desc'], {
-  handicraft: ['Certified Handicraft', 'Hand-stamped forms are worth 3x as much. All machines run 10% slower. Rules out Full Automation.'],
+  handicraft: ['Certified Handicraft', 'Hand-stamped forms are worth 2x as much. All machines run 10% slower. Rules out Full Automation.'],
   automation: ['Full Automation', 'All machines run 15% faster. Hand-stamped forms are worth half. Rules out Certified Handicraft.'],
   politeness: ['After You', 'Ropes and walkways give 2.5x flow. Slides, trampolines and people cannons give 20% less. Rules out Low Flying Permit.'],
   cannonLicence: ['Low Flying Permit', 'Slides, trampolines and people cannons give 50% more flow. Mood -5. Rules out After You.'],

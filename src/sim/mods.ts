@@ -4,6 +4,7 @@ import { STAT_BASE, type Effect, type Mods, type Stat } from '@/content/effects'
 import { PERMITS } from '@/content/permits';
 import { UPGRADES } from '@/content/upgrades';
 import type { SimState } from './state';
+import { SHIFT_MONEY, SHIFT_SPEED } from './tuning';
 
 const KEYS = Object.keys(STAT_BASE) as Stat[];
 
@@ -17,8 +18,8 @@ export function computeMods(s: SimState): Mods {
   for (const u of UPGRADES) apply(u.effects, s.upgrades[u.id] ?? 0);
   for (const p of PERMITS) if (s.ownedPermits.includes(p.id)) apply(p.effects, 1);
   for (const a of ACHIEVEMENTS) if (s.achievements.includes(a.id)) apply(a.effects, 1);
-  mul.speedAll *= 1 + 0.2 * s.shift;
-  mul.money *= 1 + 0.25 * s.shift;
+  mul.speedAll *= 1 + SHIFT_SPEED * s.shift;
+  mul.money *= 1 + SHIFT_MONEY * s.shift;
   for (const k of KEYS) add[k] *= mul[k];
   return add;
 }

@@ -7,7 +7,7 @@ const p = (id: string, cost: number, icon: KnownIcon, effects: Effect[], o: { re
 
 /** Six either/or pairs, seven free picks. Both sides of a pair name each other in `excludes`. */
 export const PERMITS: readonly PermitData[] = [
-  p('handicraft', 1, 'hand', [['handValue', 'mul', 3], ['speedAll', 'mul', 0.9]], { excludes: ['automation'] }),
+  p('handicraft', 1, 'hand', [['handValue', 'mul', 2], ['speedAll', 'mul', 0.9]], { excludes: ['automation'] }),
   p('automation', 1, 'gear', [['speedAll', 'mul', 1.15], ['handValue', 'mul', 0.5]], { excludes: ['handicraft'] }),
   p('politeness', 1, 'rope', [['politeFlow', 'mul', 2.5], ['wildFlow', 'mul', 0.8]], { excludes: ['cannonLicence'] }),
   p('cannonLicence', 1, 'cannon', [['wildFlow', 'mul', 1.5], ['moodBase', 'add', -5]], { excludes: ['politeness'] }),

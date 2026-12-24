@@ -31,7 +31,7 @@ export const HUMAN = {
 type Line = { col: number; south: number; uids: number[]; belts: number[]; slot: number[]; copySlot: number | null };
 interface Candidate { key: string; cost: number; gain: number; run: (a: Agent) => Generator<number, void> }
 interface Agent { id: string; x: number; z: number; wake: number; co: Generator<number, void> }
-export interface Result { chapters: number[]; done: number; first: number; longestGap: number; gapAt: number; gaps: number[]; spend: Record<string, number>; buys: number; upgrades: number; machines: number; peakItems: number; ms: number; stats: SimState['stats']; permits: number; achievements: number }
+export interface Result { chapters: number[]; done: number; first: number; longestGap: number; gapAt: number; gaps: number[]; spend: Record<string, number>; buys: number; upgrades: number; machines: number; peakItems: number; ms: number; stats: SimState['stats']; permits: number; achievements: number; servedBy: Record<string, number>; owned: string[] }
 
 export function play(seed: number, players = 1, limitHours = 6): Result {
   const sim: Sim = createSim(seed), s = () => sim.state as SimState, t0 = Date.now();
@@ -44,7 +44,7 @@ export function play(seed: number, players = 1, limitHours = 6): Result {
   const plan = (l: Line): LinePlan => ({ parts: l.uids.map(part), n: l.belts.length, belt: l.belts.length ? l.belts.map(part).reduce((a, b) => (a.def === 'belt' && b.def === 'fastBelt') || (a.def === b.def && a.level < b.level) ? a : b) : { def: 'belt', level: 1 } });
   const world = (): World => {
     const inLine = new Set(lines.flatMap((l) => [...l.uids, ...l.belts]));
-    return { mods: computeMods(s()), lines: lines.map(plan), aux: [...s().machines.values()].filter((m) => !inLine.has(m.uid) && !MACHINES[m.def].manual && m.def !== 'foldingTable').map((m) => part(m.uid)), chapter: s().chapter, hand: handWork > 0 ? handShare() * handRate(computeMods(s())) : 0, interns: s().interns.length };
+    return { mods: computeMods(s()), lines: lines.map(plan), aux: [...s().machines.values()].filter((m) => !inLine.has(m.uid) && !MACHINES[m.def].manual && m.def !== 'foldingTable').map((m) => part(m.uid)), chapter: s().chapter, remaining: s().remaining, hand: handWork > 0 ? handShare() * handRate(computeMods(s())) : 0, interns: s().interns.length };
   };
   const find = (def: MachineId) => { for (const m of s().machines.values()) if (m.def === def) return m; return undefined; };
   /** Once there is a factory to look after, hands are free only part of the time. */
@@ -284,7 +284,7 @@ export function play(seed: number, players = 1, limitHours = 6): Result {
   }
   buys.sort((x, y) => x - y); let longestGap = 0, gapAt = 0; const gaps: number[] = [];
   for (let i = 1; i < buys.length; i++) { const g = buys[i]! - buys[i - 1]!; if (g > 180) gaps.push(Math.round(buys[i - 1]! / 60)); if (g > longestGap && buys[i]! < s().time) { longestGap = g; gapAt = buys[i - 1]! / 60; } }
-  return { chapters, done: s().time / 60, first: buys[0]! / 60, longestGap, gapAt, gaps, spend, buys: buys.length, upgrades: Object.values(s().upgrades).reduce((x, y) => x + y, 0), machines: s().machines.size, peakItems, ms: Date.now() - t0, stats: s().stats, permits: s().ownedPermits.length, achievements: s().achievements.length };
+  return { chapters, done: s().time / 60, first: buys[0]! / 60, longestGap, gapAt, gaps, spend, buys: buys.length, upgrades: Object.values(s().upgrades).reduce((x, y) => x + y, 0), machines: s().machines.size, peakItems, ms: Date.now() - t0, stats: s().stats, permits: s().ownedPermits.length, achievements: s().achievements.length, servedBy: { ...s().tally.servedBy }, owned: [...s().ownedPermits] };
 }
 
 if (!process.env.VITEST) {
@@ -294,6 +294,6 @@ if (!process.env.VITEST) {
   for (let seed = 1; seed <= k; seed++) {
     const r = play(seed, n, arg('hours', 6)), total = Object.values(r.spend).reduce((x, y) => x + y, 0);
     const top = Object.entries(r.spend).sort((x, y) => y[1] - x[1]).slice(0, 8).map(([id, v]) => `${id} ${((v / total) * 100).toFixed(0)}%`).join(', ');
-    console.log(`players ${n} seed ${seed}: chapters end at ${r.chapters.map((c) => c.toFixed(0)).join(' / ')} min, finished ${r.done.toFixed(0)} min | first buy ${r.first.toFixed(1)} min, longest gap ${r.longestGap.toFixed(0)} s at ${r.gapAt.toFixed(0)} min | ${r.buys} buys, ${r.upgrades} research, ${r.permits} permits, ${r.achievements} achievements, ${r.machines} machines, ${r.peakItems} items | ${r.ms} ms\n   spend: ${top}\n   never bought: ${[...MACHINE_IDS.filter((id) => !MACHINES[id].manual && !r.spend[id] && !(id === 'foldingTable')), ...UPGRADES.map((u) => `up:${u.id}`).filter((id) => !r.spend[id])].join(' ')}`);
+    console.log(`players ${n} seed ${seed}: chapters end at ${r.chapters.map((c) => c.toFixed(0)).join(' / ')} min, finished ${r.done.toFixed(0)} min | first buy ${r.first.toFixed(1)} min, longest gap ${r.longestGap.toFixed(0)} s at ${r.gapAt.toFixed(0)} min | ${r.buys} buys, ${r.upgrades} research, ${r.permits} permits, ${r.achievements} achievements, ${r.machines} machines, ${r.peakItems} items | ${r.ms} ms\n   spend: ${top}\n   served by: ${Object.entries(r.servedBy).sort((x, y) => y[1] - x[1]).map(([id, v]) => `${id} ${(v / 10_000).toFixed(0)}%`).join(', ')}\n   permits: ${r.owned.join(', ')}\n   never bought: ${[...MACHINE_IDS.filter((id) => !MACHINES[id].manual && !r.spend[id] && !(id === 'foldingTable')), ...UPGRADES.map((u) => `up:${u.id}`).filter((id) => !r.spend[id])].join(' ')}`);
   }
 }

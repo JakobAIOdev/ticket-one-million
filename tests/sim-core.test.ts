@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { createSim, type SimState } from '@/sim';
+import { createSim, FINALE_POS, type SimState } from '@/sim';
+import crowdFinale from '@/crowd/finale.ts?raw';
 import type { Command, Dir, MachineId, Sim } from '@/shared/types';
 
 const ok = (sim: Sim, c: Command) => { const r = sim.dispatch(c); expect(r, JSON.stringify(c)).toMatchObject({ ok: true }); return r.ok ? r.uid ?? 0 : 0; };
@@ -67,4 +68,9 @@ test('save and load continue bit-identically', () => {
   const copy = createSim(99); expect(copy.load(sim.save())).toBe(true); expect(copy.checksum()).toBe(sim.checksum());
   for (let i = 0; i < 4000; i++) { sim.tick(0.05); copy.tick(0.05); }
   expect(copy.save()).toBe(sim.save()); expect(sim.state.stats.served).toBeGreaterThan(5);
+});
+
+test('the sim and the crowd agree on where Counter 1 stands', () => {
+  const spot = /FINALE_SPOT[^=]*=[^{]*\{\s*x:\s*(-?[\d.]+),\s*z:\s*(-?[\d.]+)/.exec(crowdFinale);
+  expect(spot && { x: Number(spot[1]), z: Number(spot[2]) }).toEqual({ x: FINALE_POS.x, z: FINALE_POS.z });
 });

@@ -17,8 +17,8 @@ import { computeMods, playerStats } from './mods';
 import { deserialize, hashState, serialize } from './save';
 import type { Job, PlayerClock, SimState } from './state';
 import {
-  BELT_GAP, BELT_SPEED, CANNON_SALVO, COPY_MIN, EVENT_BASE, EVENT_CHAPTER, EVENT_SECONDS, EVENT_TIME, FEE, ENDING_TICKS, FINALE_POS, FLOW_DISTANCE, HAND_OVER_TICKS,
-  INSPECTOR_PERMITS, INTERN_SPEED, LEVEL_COST, LEVEL_POWER, LEVEL_SPEED, MAX_LEVEL, SHOVE_SECONDS,
+  BELT_GAP, BELT_SPEED, CANNON_SALVO, COPY_MIN, EVENT_BASE, EVENT_CHAPTER, EVENT_SECONDS, EVENT_TIME, FEE, ENDING_TICKS, FINALE_POS, HAND_OVER_TICKS,
+  INSPECTOR_PERMITS, INTERN_SPEED, flowDistance, LEVEL_COST, LEVEL_POWER, SHIFT_START_MONEY, LEVEL_SPEED, MAX_LEVEL, SHOVE_SECONDS,
 } from './tuning';
 
 const DT = SIM_DT;
@@ -227,7 +227,7 @@ export class Engine implements Sim {
       case 'newShift': {
         if (s.finale !== 'done') return fail('locked'); if (dry) return OK;
         const n = freshState(s.rng, s.shift + 1);
-        n.achievements = s.achievements; n.players = s.players; n.clocks = s.clocks; n.money = 100 * n.shift;
+        n.achievements = s.achievements; n.players = s.players; n.clocks = s.clocks; n.money = SHIFT_START_MONEY * n.shift;
         for (const q of n.players.values()) q.carry = [];
         for (const k of n.clocks.values()) { k.op = 0; k.shove = 0; }
         this.state = n; this.refresh(true); this.emit('loaded', {}); return OK;
@@ -430,7 +430,7 @@ export class Engine implements Sim {
     const moodGoal = this.sums.mood + (s.buffs.child > 0 ? 15 : 0) + (s.buffs.confetti > 0 ? 6 * mods.confettiPower : 0);
     const moodGap = Math.min(100, Math.max(0, mods.moodFloor, moodGoal)) - s.mood;
     s.mood += Math.abs(moodGap) < 0.01 ? moodGap : moodGap * (DT / 15); // arrives, instead of creeping up to a goal of exactly 60 for ever
-    const flow = (mods.flowBase + this.sums.flow) * FLOW_DISTANCE[s.chapter - 1]! * mods.flowMult * (1 + mods.flowMood * (s.mood / 100)) * (s.buffs.bus > 0 ? 2 : 1);
+    const flow = (mods.flowBase + this.sums.flow) * flowDistance(s.chapter, s.remaining) * mods.flowMult * (1 + mods.flowMood * (s.mood / 100)) * (s.buffs.bus > 0 ? 2 : 1);
     s.crowd = Math.min(Math.max(20, flow * 8) * mods.crowdCap, s.crowd + flow * DT);
     now.cheer = 1 + ((s.mood - 50) / 100) * (s.mood > 50 ? mods.moodPower : 1);
     now.hurry = mods.speedAll * (s.buffs.gong > 0 ? 1.5 : 1) * (s.buffs.metronome > 0 ? 1.25 : 1);

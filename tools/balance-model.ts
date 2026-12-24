@@ -2,12 +2,12 @@
 import { MACHINES } from '../src/content/machines';
 import type { Mods } from '../src/content/effects';
 import type { MachineId } from '../src/shared/types';
-import { BELT_GAP, BELT_SPEED, FEE, FLOW_DISTANCE, LEVEL_POWER, LEVEL_SPEED } from '../src/sim/tuning';
+import { BELT_GAP, BELT_SPEED, FEE, flowDistance, LEVEL_POWER, LEVEL_SPEED } from '../src/sim/tuning';
 
 export interface Part { def: MachineId; level: number }
 /** A straight production line; `belts` describes its weakest belt, `n` how many there are. */
 export interface LinePlan { parts: Part[]; belt: Part; n: number }
-export interface World { mods: Mods; lines: LinePlan[]; aux: Part[]; chapter: number; hand: number; interns: number }
+export interface World { mods: Mods; lines: LinePlan[]; aux: Part[]; chapter: number; remaining: number; hand: number; interns: number }
 export interface Estimate { people: number; money: number; supply: number; flow: number; power: number; mood: number }
 
 const softMin = (...v: number[]): number => { let s = 0; for (const x of v) { if (x <= 0) return 0; s += (1 / x) ** 5; } return (1 / s) ** 0.2; };
@@ -25,7 +25,7 @@ export function estimate(w: World): Estimate {
   }
   mood = Math.min(100, Math.max(m.moodFloor, mood));
   const power = demand > 0 ? Math.max(m.powerFloor, softMin(1.02, (supply + 0.01) / demand)) : 1;
-  flow = (m.flowBase + flow) * FLOW_DISTANCE[w.chapter - 1]! * m.flowMult * (1 + (m.flowMood * mood) / 100);
+  flow = (m.flowBase + flow) * flowDistance(w.chapter, w.remaining) * m.flowMult * (1 + (m.flowMood * mood) / 100);
   const cheer = 1 + ((mood - 50) / 100) * (mood > 50 ? m.moodPower : 1);
   let goods = w.hand;
   for (const l of w.lines) {

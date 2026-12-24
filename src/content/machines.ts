@@ -27,7 +27,7 @@ const list: MachineDef[] = [
   m('wasteBin', 'paper', 1, 1, 1, { cost: 5, cycle: 2, out: 'paper', manual: true }),
   m('paperTree', 'paper', 2, 2, 2, { cost: 40, growth: 1.35, cycle: 3, out: 'paper' }),
   m('paperMill', 'paper', 3, 3, 2, { cost: 4200, growth: 1.3, cycle: 1, out: 'paper', power: -4 }),
-  m('pulpPlant', 'paper', 5, 4, 3, { cost: 540_000, cycle: 0.25, out: 'paper', power: -25, bo: 24 }),
+  m('pulpPlant', 'paper', 5, 4, 3, { cost: 240_000, cycle: 0.25, out: 'paper', power: -25, bo: 24 }),
 
   m('handPress', 'print', 1, 1, 1, { cost: 8, cycle: 1.5, in: 'paper', out: 'form', manual: true }),
   m('printer', 'print', 2, 1, 2, { cost: 75, growth: 1.35, cycle: 2.5, in: 'paper', out: 'form', power: -1 }),
@@ -36,11 +36,11 @@ const list: MachineDef[] = [
   m('stampDesk', 'stamp', 1, 1, 1, { cost: 8, cycle: 1.2, in: 'form', out: 'stamped', manual: true }),
   m('stampBot', 'stamp', 2, 1, 1, { cost: 95, growth: 1.35, cycle: 2.5, in: 'form', out: 'stamped', power: -1 }),
   m('stampHammer', 'stamp', 3, 2, 2, { cost: 11_000, growth: 1.3, cycle: 1, in: 'form', out: 'stamped', power: -5 }),
-  m('stampCarousel', 'stamp', 5, 3, 3, { cost: 640_000, cycle: 0.25, in: 'form', out: 'stamped', power: -20, bi: 24, bo: 24 }),
+  m('stampCarousel', 'stamp', 5, 3, 3, { cost: 290_000, cycle: 0.25, in: 'form', out: 'stamped', power: -20, bi: 24, bo: 24 }),
 
   m('laminator', 'refine', 3, 1, 2, { cost: 7000, growth: 1.3, cycle: 1.5, in: 'stamped', out: 'stamped', power: -3 }),
   m('binder', 'refine', 4, 2, 2, { cost: 120_000, cycle: 1.2, in: 'stamped', out: 'stamped', power: -8 }),
-  m('goldSealer', 'refine', 5, 2, 2, { cost: 1_100_000, cycle: 1, in: 'stamped', out: 'stamped', power: -20 }),
+  m('goldSealer', 'refine', 5, 2, 2, { cost: 500_000, cycle: 1, in: 'stamped', out: 'stamped', power: -20 }),
   m('copier', 'refine', 4, 2, 1, { cost: 90_000, cycle: 1.5, in: 'form', out: 'form', power: -8, bo: 12 }),
 
   m('belt', 'transport', 2, 1, 1, { cost: 5, growth: 1, inputs: [P(0, 0, 2), P(0, 0, 1), P(0, 0, 3)], outputs: [P(0, 0, 0)] }),
@@ -56,13 +56,13 @@ const list: MachineDef[] = [
   m('counter', 'counter', 2, 2, 2, { cost: 190, growth: 1.35, cycle: 1, in: 'stamped', bi: 12 }),
   m('doubleCounter', 'counter', 3, 3, 2, { cost: 17_000, growth: 1.3, cycle: 0.5, in: 'stamped', inputs: [P(0, 1, 2), P(2, 1, 2)], bi: 20 }),
   m('driveIn', 'counter', 4, 4, 3, { cost: 230_000, cycle: 0.3, in: 'stamped', inputs: [P(1, 2, 2), P(2, 2, 2)], power: -10, bi: 32 }),
-  m('megaCounter', 'counter', 5, 5, 4, { cost: 1_400_000, cycle: 0.12, in: 'stamped', inputs: [P(1, 3, 2), P(2, 3, 2), P(3, 3, 2)], power: -40, bi: 64 }),
+  m('megaCounter', 'counter', 5, 5, 4, { cost: 630_000, cycle: 0.12, in: 'stamped', inputs: [P(1, 3, 2), P(2, 3, 2), P(3, 3, 2)], power: -40, bi: 64 }),
 
   m('rope', 'flow', 2, 1, 1, { cost: 30, growth: 1.3, flow: 1 }),
   m('walkway', 'flow', 3, 1, 3, { cost: 5600, growth: 1.3, flow: 6, power: -2 }),
   m('slide', 'flow', 4, 2, 4, { cost: 120_000, flow: 40 }),
   m('trampoline', 'flow', 4, 2, 2, { cost: 58_000, flow: 20 }),
-  m('peopleCannon', 'flow', 5, 3, 3, { cost: 870_000, flow: 250, power: -30 }),
+  m('peopleCannon', 'flow', 5, 3, 3, { cost: 390_000, flow: 250, power: -30 }),
 
   m('hamsterWheel', 'power', 2, 2, 1, { cost: 65, growth: 1.3, power: 5 }),
   m('windmill', 'power', 3, 2, 2, { cost: 8400, growth: 1.3, power: 25 }),
@@ -73,7 +73,7 @@ const list: MachineDef[] = [
   m('plant', 'staff', 2, 1, 1, { cost: 50, growth: 1.6, mood: 2 }),
   m('officeCat', 'staff', 3, 1, 1, { cost: 4200, growth: 3, mood: 10 }),
   m('elevatorMusic', 'staff', 4, 1, 1, { cost: 39_000, growth: 2, mood: 12, power: -2 }),
-  m('brassBand', 'staff', 5, 3, 2, { cost: 440_000, growth: 3, mood: 25 }),
+  m('brassBand', 'staff', 5, 3, 2, { cost: 200_000, growth: 3, mood: 25 }),
 
   m('confettiCannon', 'fun', 2, 1, 1, { cost: 130, manual: true, cycle: 5 }),
   m('pigeonLoft', 'fun', 4, 2, 2, { cost: 98_000, cycle: 4, in: 'stamped', bi: 16 }),

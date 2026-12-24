@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { MACHINE_IDS } from '@/shared/types';
 import { MACHINES } from '@/content/machines';
+import { STAT_BASE, type Effect } from '@/content/effects';
 import { UPGRADES } from '@/content/upgrades';
 import { PERMITS } from '@/content/permits';
 import { ACHIEVEMENTS } from '@/content/achievements';
@@ -60,11 +61,28 @@ test('the fixed finale lines are in place', () => {
   expect(en['finale.ending.6']).toBe('Next, please.');
 });
 
-test('upgrade texts quote the real numbers', () => {
-  const plain = new Set(['autoBin', 'autoPress', 'autoDesk', 'metronome', 'selfRepair', 'crashCourse', 'emergencyPower', 'salvage', 'thirdCopy', 'comfyQueue', 'partyBudget', 'inkPassion']); // say it in words
-  for (const u of UPGRADES) for (const [stat, op, amount] of plain.has(u.id) ? [] : u.effects) {
-    const percent = op === 'mul' || ['throwMult', 'doublePrint', 'goldenChance', 'laminateValue', 'bindValue', 'sealValue', 'copyValue', 'acceptUnstamped', 'tips', 'counterAdjacency', 'flowMood', 'cannonQueue', 'catMult', 'moodPower'].includes(stat);
-    const n = percent ? `${Math.round(Math.abs(op === 'mul' ? amount - 1 : amount) * 100)}%` : `${amount}`;
-    expect(en[`upgrade.${u.id}.desc`], `${u.id} should mention ${n}`).toContain(n);
+/** How a text may state an effect: "15%", "3x", or the plain words for doubling and halving. */
+const SHARES = new Set(['throwMult', 'doublePrint', 'goldenChance', 'laminateValue', 'bindValue', 'sealValue', 'copyValue', 'acceptUnstamped', 'tips', 'counterAdjacency', 'flowMood', 'cannonQueue', 'catMult', 'moodPower']);
+const FLAGS = new Set(['autoBin', 'autoPress', 'autoDesk', 'perfectBoost', 'selfRepair', 'internManual']);
+const pct = (v: number) => `${Math.round(Math.abs(v) * 100)}%`;
+function wordings([stat, op, amount]: Effect): string[] {
+  if (FLAGS.has(stat)) return [];
+  if (stat === 'powerFloor' || stat === 'refund') return [pct(STAT_BASE[stat] + amount), 'full price'];
+  if (stat === 'copyCount') return [`${STAT_BASE.copyCount + amount} forms`];
+  if (op === 'add') return [SHARES.has(stat) ? pct(amount) : `${amount}`];
+  return [pct(amount - 1), `${amount}x`, ...(amount === 2 ? ['wice', 'doubled'] : amount === 0.5 ? ['half'] : [])];
+}
+/** Whole numbers only: "15%" must not be satisfied by "115%". */
+const says = (text: string, word: string) => new RegExp(`(?<![\\d.])${word.replace('.', '\\.')}(?![\\d.]*\\d)`).test(text);
+
+test('upgrade and permit texts quote the numbers in the effect data', () => {
+  for (const [prefix, list] of [['upgrade', UPGRADES], ['permit', PERMITS]] as const) for (const x of list) for (const fx of x.effects) {
+    const words = wordings(fx), text = en[`${prefix}.${x.id}.desc`]!;
+    if (words.length) expect(words.some((w) => says(text, w)), `${prefix}.${x.id} (${fx.join(' ')}) should say ${words.join(' or ')}: ${text}`).toBe(true);
+  }
+});
+test('machine texts quote the base value of refinements', () => {
+  for (const [id, stat] of [['laminator', 'laminateValue'], ['binder', 'bindValue'], ['goldSealer', 'sealValue'], ['copier', 'copyValue']] as const) {
+    expect(Object.entries(en).filter(([k]) => k.startsWith(`machine.${id}.`)).some(([, v]) => says(v, pct(STAT_BASE[stat]))), `${id} should say ${pct(STAT_BASE[stat])}`).toBe(true);
   }
 });
