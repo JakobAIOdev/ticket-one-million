@@ -27,7 +27,8 @@ export function createThrowing(ctx: { scene: THREE.Scene }, height: (x: number, 
   ring.visible = false; ring.renderOrder = 5;
   ctx.scene.add(dots, ring);
   const sim: Shot = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0 };
-  let time = 0;
+  let time = 0, wait = 0, good = false;
+  const paint = (ok: boolean): void => { dotMat.color.setHex(ok ? PAL.leaf : PAL.stampRed); ringMat.color.setHex(ok ? PAL.leaf : PAL.stampRed); };
 
   const get = (): Flight | null => {
     const f = flights.find((f) => f.state === 'free'); if (f) return f;
@@ -72,8 +73,22 @@ export function createThrowing(ctx: { scene: THREE.Scene }, height: (x: number, 
         }
       }
     },
-    /** Dotted preview of the arc for the current aim. */
-    preview(from: THREE.Vector3, yaw: number, pitch: number, power: number, charge: number, vx: number, vz: number): void {
+    /**
+     * Dotted preview of the arc for the current aim: green when somebody at the end would take the item.
+     * `test` must be free of side effects. It runs on a few long segments and not in every frame.
+     */
+    preview(from: THREE.Vector3, yaw: number, pitch: number, power: number, charge: number, vx: number, vz: number, test: HitTest): void {
+      if (--wait <= 0) {
+        wait = 4; good = false; aimShot(sim, from, yaw, pitch, power, charge, vx, vz);
+        for (let i = 0; i < 24; i++) {
+          const ox = sim.x, oy = sim.y, oz = sim.z; stepShot(sim, 0.1);
+          const dx = sim.x - ox, dy = sim.y - oy, dz = sim.z - oz, d = Math.hypot(dx, dy, dz), landed = sim.y <= height(sim.x, sim.z) + 0.05;
+          const r = d > 1e-5 ? test(ox, oy, oz, dx / d, dy / d, dz / d, d, landed) : 'pass';
+          if (r !== 'pass') { good = r === 'used'; break; }
+          if (landed) break;
+        }
+      }
+      paint(good);
       aimShot(sim, from, yaw, pitch, power, charge, vx, vz);
       let n = 0; const step = 0.06;
       stepShot(sim, 0.13 + step * ((time * 1.2) % 1)); // the first dots would fill the view
@@ -85,13 +100,14 @@ export function createThrowing(ctx: { scene: THREE.Scene }, height: (x: number, 
     },
     /** Arched dotted line for link mode. */
     line(ax: number, ay: number, az: number, bx: number, by: number, bz: number, ok: boolean): void {
+      paint(ok);
       const d = Math.hypot(bx - ax, by - ay, bz - az), arc = Math.min(5, d * 0.25), off = (time * 0.8) % 1;
       for (let i = 0; i < DOTS; i++) {
         const k = (i + off) / DOTS; m4.compose(p3.set(ax + (bx - ax) * k, ay + (by - ay) * k + Math.sin(k * Math.PI) * arc, az + (bz - az) * k), q.identity(), s3.setScalar(ok ? 2.4 : 1.4)); dots.setMatrixAt(i, m4);
       }
       dots.count = DOTS; dots.visible = true; dots.instanceMatrix.needsUpdate = true; ring.visible = false;
     },
-    hide(): void { dots.visible = false; ring.visible = false; },
+    hide(): void { wait = 0; dots.visible = false; ring.visible = false; },
     dispose(): void {
       for (const f of flights) { ctx.scene.remove(f.stack.group); f.stack.dispose(); }
       ctx.scene.remove(dots, ring); dots.dispose(); dotGeo.dispose(); dotMat.dispose(); ringGeo.dispose(); ringMat.dispose();

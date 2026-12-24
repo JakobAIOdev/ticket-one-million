@@ -3,21 +3,21 @@ import type { Dict } from '@/shared/i18n';
 const under = (p: string, rows: Record<string, string>): Dict => Object.fromEntries(Object.entries(rows).map(([k, v]) => [`ui.menu.${p}${k}`, v]));
 
 export const en: Dict = {
-  ...under('', { wallet: 'Money in the shared cash box', permitsLeft: 'Permits to spend', new: 'New', chapter: 'From chapter {n}', done: 'Done', approved: 'Approved' }),
+  ...under('', { wallet: 'Money in the office cash box', permitsLeft: 'Permits to spend', new: 'New', chapter: 'From chapter {n}', done: 'Done', approved: 'Approved' }),
   ...under('build.', {
     title: 'Build', task: 'Your task', sub: 'Pick a card, then place it outside.', all: 'Everything', search: 'Search the card index', clear: 'Clear search', newMark: 'Something new in here',
     owned: '{n} in use', none: 'None in use', hand: 'By hand', rate: '{n}/s', size: '{w} x {h}',
     later: 'And {n} more, filed under "later".', laterOne: 'And one more, filed under "later".', lockedHit: '{n} more match, but are not approved yet.', lockedHitOne: 'One more matches, but is not approved yet.',
     emptyCat: 'Nothing here yet', emptyCatText: 'This divider is ahead of its time. The first card arrives in chapter {n}.',
     noHit: 'No card for "{q}"', noHitText: 'We looked behind the cabinet as well. Try what it does, for example "stamp" or "power".',
-    teaser: 'Contents still under review.', missing: '{n} short', wait: 'About {t} at the current income', affordable: 'Paid from the shared cash box',
+    teaser: 'Contents still under review.', missing: '{n} short', wait: 'About {t} at the current income', affordable: 'Paid from the office cash box',
     speed: 'Speed', speedV: '{n} per second', takes: 'Takes', makes: 'Makes', power: 'Power', powerUse: 'uses {n}', powerMake: 'supplies {n}', flow: 'Flow', flowV: '{n} people per second', mood: 'Mood',
     holds: 'Holds', holdsV: '{n} pieces', room: 'Room', roomV: '{w} x {h} cells', use: 'In use', powerWarn: 'Your power will not cover this: {have} supplied, {need} needed.',
     in: 'In', out: 'Out', people: 'People', keys: 'Move', keysBuild: 'Build', keysPick: 'First nine', keysSearch: 'Search', place: 'Build',
   }),
   ...under('research.', {
     title: 'Research', sub: 'Every folder makes the whole office better, permanently.', progress: '{a} of {b}', ready: '{n} affordable now', allDone: 'Complete',
-    nothing: 'nothing', now: 'Now', next: 'Next level', once: 'Once and for all: one level, then it stays.', level: 'Level {a} of {b}',
+    nothing: 'no bonus yet', now: 'Now', next: 'Next level', once: 'Once and for all: one level, then it stays.', level: 'Level {a} of {b}',
     needs: 'Needs {name}', sBuy: 'Click the card to approve it.', sMoney: '{n} short. About {t} at the current income.', sMoneyNever: '{n} short.', sNeeds: 'First research "{name}".', sChapter: 'The cabinet releases this folder in chapter {n}.', sDone: 'Nothing left to improve. Someone will try anyway.',
     pick: 'Point at a card to read its folder.', tier: 'Drawer level {n}',
   }),

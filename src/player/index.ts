@@ -278,7 +278,7 @@ export function createPlayer(
     const power = sim.state.player.throwPower;
     if (input.held.has('Mouse0')) {
       aim = Math.min(1, aim + dt / 0.9);
-      if (aim > 0.14) throwing.preview(hand, yaw, pitch, power, aim, body.vx, body.vz);
+      if (aim > 0.14) throwing.preview(hand, yaw, pitch, power, aim, body.vx, body.vz, probe);
       return;
     }
     const it = nextThrow();
@@ -286,6 +286,16 @@ export function createPlayer(
     aim = null; throwing.hide();
   }
   const o3 = new THREE.Vector3(), d3 = new THREE.Vector3(), push = { x: 0, z: 0 };
+  /** hitTest without consequences, for the aiming arc. */
+  const probe: HitTest = (ox, oy, oz, nx, ny, nz, dist, landed) => {
+    o3.set(ox, oy, oz); d3.set(nx, ny, nz);
+    if (crowd.pickPerson(o3, d3, dist + 0.35)) return can({ type: 'throwHit', people: 1 }) ? 'used' : 'back';
+    const a = avatars.pick(o3, d3, dist + 0.2);
+    if (a) return can({ type: 'give', to: a.id, max: 1 }) ? 'used' : 'back';
+    const mh = machines.pick(o3, d3, dist + 0.05), m = mh ? sim.state.machines.get(mh.uid) : landed ? under(ox, oz) : undefined;
+    if (!m) return 'pass';
+    return can({ type: 'put', uid: m.uid, max: 1 }) ? 'used' : isFlat(m.def) ? 'pass' : 'back';
+  };
   const hitTest: HitTest = (ox, oy, oz, nx, ny, nz, dist, landed) => {
     o3.set(ox, oy, oz); d3.set(nx, ny, nz); push.x = nx; push.z = nz;
     const p = crowd.pickPerson(o3, d3, dist + 0.35);
