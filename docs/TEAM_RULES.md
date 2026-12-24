@@ -10,8 +10,7 @@ Read first: `docs/CONCEPT.md`, `docs/ARCHITECTURE.md`, `src/shared/*`, `src/cont
 
 **Work independently.** Other modules are being built at the same time and may be missing. Visual modules build their own test page `dev/<module>.html` + `dev/<module>.ts` with fake state per `types.ts`.
 
-**Git.** Branch `main`. Only the lead pushes. Commit only your own paths: `git add <paths> && git commit -m "..." -- <paths>`. On `index.lock` wait briefly and retry, do not delete the file. No stash, reset, checkout, rebase, clean. Do not change the git identity. Commit messages end with:
-`Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`
+**Git.** Branch `main`. Only the lead pushes. Commit only your own paths: `git add <paths> && git commit -m "..." -- <paths>`. On `index.lock` wait briefly and retry, do not delete the file. No stash, reset, checkout, rebase, clean. Do not change the git identity. Commits run solely under the repo's configured identity: no `Co-Authored-By`, no "Generated with" lines, no mention of AI tools in commit messages.
 
 **Go easy on the machine.** At most one dev server (own port) and one headless browser per team at a time. Stop both at the end, only the ones you started. Temporary files go into the team folder of the session scratchpad.
 
