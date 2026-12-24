@@ -1,0 +1,7 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Player test yard</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#ecd9b2;font:13px/1.45 system-ui;color:#2b2a33}canvas{display:block;width:100vw;height:100vh}
+#hud{position:fixed;left:12px;top:12px;background:#fbf5e4e6;padding:8px 12px;border-radius:8px;white-space:pre;pointer-events:none}
+#x{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fbf5e4;box-shadow:0 0 0 1.5px #2b2a33;pointer-events:none}
+#ring{position:fixed;left:50%;top:50%;width:90px;height:90px;margin:-45px;border-radius:50%;pointer-events:none;display:none;-webkit-mask:radial-gradient(circle,#0000 34px,#000 35px)}</style></head>
+<body><canvas id="c"></canvas><div id="x"></div><div id="ring"></div><div id="hud"></div><script type="module" src="./player.ts"></script></body></html>
